@@ -162,7 +162,7 @@ Write and debug the code on the Mac with a 200-sentence subset; run the full tra
 1. **Data** (`models/phobert_token.py`)
    - Input is the segmented words, joined with spaces and keeping the `_`.
    - A word's label is the label of its first syllable.
-   - Only the first subword of each word carries a label; the other subwords get `-100`. Without a fast tokenizer, align by tokenizing each word separately and concatenating.
+   - Only the first subword of each word carries a label; the other subwords get `-100`. PhoBERT's tokenizer is slow (`PhobertTokenizer`, `is_fast=False`, confirmed in Phase 1a), so `word_ids()` isn't available: align by tokenizing each word separately and concatenating.
    - Use `max_length` 256 with truncation, and count truncated comments (Q-7).
 2. **Decoding:** word tag → syllable tags (`B-X` becomes B on the first syllable and I on the rest), then BIO repair, then char offsets.
 3. **Training**
@@ -170,7 +170,8 @@ Write and debug the code on the Mac with a 200-sentence subset; run the full tra
    - Select the checkpoint by **dev exact span F1 from your own metric** in inference mode: decode at the end of each epoch rather than using the Trainer's token-level metrics.
    - ⚠️ `transformers` v5 has changed some APIs, so check the Trainer and TrainingArguments arguments against the v5 docs instead of copying v4 tutorials.
 4. Run 3 seeds (42, 1234, 2026). Save the best checkpoint per seed.
-5. **Parallel suggestion:** while one of you does Phases 3–5, the other can write and debug the PhoBERT data and alignment code from day 4 on a 200-sentence subset. That way days 7–8 are spent only on training.
+5. **Fallback if vast.ai fails:** on the Mac (MPS), one step at batch 16×256 took 1.57 s in Phase 1a, which is about 13 min per epoch at full padding (less with dynamic padding). A fanless MacBook Air also throttles under sustained load. That's too slow for 6 runs × 5–8 epochs, but enough to finish one seed per stage in an emergency.
+6. **Parallel suggestion:** while one of you does Phases 3–5, the other can write and debug the PhoBERT data and alignment code from day 4 on a 200-sentence subset. That way days 7–8 are spent only on training.
 
 **Done when:** E1 dev results for PhoBERT (mean ± std over 3 seeds) sit next to the CRF and the paper's "Aspect" row.
 

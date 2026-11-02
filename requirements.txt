@@ -1,14 +1,20 @@
-# Versions current on PyPI as of 2026-11-02 (spec §8). Pin the rest once the environment runs.
+# Pinned 2026-11-02 after a clean install on macOS arm64, Python 3.12 (implementation plan, Phase 1a).
+# The same file installs on Linux x86_64: the PyPI torch wheel there ships its own CUDA libraries.
+torch==2.15.0
 transformers==5.22.1
+accelerate==1.15.0
+safetensors==0.8.0
 sklearn-crfsuite==0.5.0
+python-crfsuite==0.9.12
+scikit-learn==1.9.1
 seqeval==1.2.2
-py_vncorenlp==0.1.4   # needs a Java JDK
+py_vncorenlp==0.1.4   # needs a Java JDK (21 recommended)
+pyjnius==1.9.0
 underthesea==9.5.0    # fallback word segmenter (P4)
-scikit-learn
-torch
-streamlit
-numpy
-pandas
-pyyaml
-matplotlib
-pytest
+streamlit==1.66.1
+numpy==2.5.4
+pandas==3.1.0
+PyYAML==6.0.3
+regex==2026.9.29
+matplotlib==3.11.2
+pytest==9.2.0
