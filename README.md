@@ -1,7 +1,7 @@
 # ViSD4SA-Span
 
 Aspect-based opinion span detection for Vietnamese phone reviews (UIT-ViSD4SA).
-NLP course project, HK1 2026–2027, HCMUT. Full specification: [docs/project-spec.md](docs/project-spec.md).
+NLP course project, HK1 2026–2027, HCMUT. Full specification: [docs/project-spec.md](docs/project-spec.md). Implementation plan: [docs/implementation-plan.md](docs/implementation-plan.md).
 
 Given a review, the system outputs opinion spans `[start, end)` labelled `ASPECT#POLARITY`
 (10 aspects × 3 polarities), using a two-stage design:
