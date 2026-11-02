@@ -1,0 +1,1468 @@
+{
+  "train": {
+    "stats": {
+      "comments": 7785,
+      "spans": 24771,
+      "comments_without_spans": 160,
+      "spans_per_comment_mean": 3.18,
+      "spans_per_comment_max": 11,
+      "comment_tokens_median_p95_p99_max": [
+        29,
+        77,
+        106,
+        193
+      ],
+      "span_chars_median_max": [
+        22,
+        406
+      ],
+      "char_coverage": 0.6339,
+      "comments_without_diacritics": 4,
+      "aspects": {
+        "GENERAL": 5637,
+        "PERFORMANCE": 4799,
+        "BATTERY": 3943,
+        "FEATURES": 2788,
+        "CAMERA": 2182,
+        "SER&ACC": 1875,
+        "DESIGN": 1497,
+        "PRICE": 995,
+        "SCREEN": 962,
+        "STORAGE": 93
+      },
+      "polarities": {
+        "POSITIVE": 15203,
+        "NEGATIVE": 7999,
+        "NEUTRAL": 1569
+      },
+      "labels": {
+        "GENERAL#POSITIVE": 4398,
+        "PERFORMANCE#POSITIVE": 2709,
+        "BATTERY#POSITIVE": 2300,
+        "PERFORMANCE#NEGATIVE": 1818,
+        "FEATURES#NEGATIVE": 1767,
+        "SER&ACC#POSITIVE": 1426,
+        "BATTERY#NEGATIVE": 1356,
+        "CAMERA#POSITIVE": 1260,
+        "DESIGN#POSITIVE": 1078,
+        "GENERAL#NEGATIVE": 976,
+        "FEATURES#POSITIVE": 922,
+        "CAMERA#NEGATIVE": 650,
+        "PRICE#POSITIVE": 541,
+        "SCREEN#POSITIVE": 512,
+        "SER&ACC#NEGATIVE": 413,
+        "SCREEN#NEGATIVE": 409,
+        "DESIGN#NEGATIVE": 372,
+        "BATTERY#NEUTRAL": 287,
+        "CAMERA#NEUTRAL": 272,
+        "PERFORMANCE#NEUTRAL": 272,
+        "GENERAL#NEUTRAL": 263,
+        "PRICE#NEUTRAL": 234,
+        "PRICE#NEGATIVE": 220,
+        "FEATURES#NEUTRAL": 99,
+        "STORAGE#POSITIVE": 57,
+        "DESIGN#NEUTRAL": 47,
+        "SCREEN#NEUTRAL": 41,
+        "SER&ACC#NEUTRAL": 36,
+        "STORAGE#NEGATIVE": 18,
+        "STORAGE#NEUTRAL": 18
+      }
+    },
+    "checks": {
+      "spans_mid_word": 720,
+      "records": 7785,
+      "spans": 24771,
+      "non_nfc_records": 227,
+      "unsorted_records": 471,
+      "records_without_spans": 160,
+      "whitespace_trimmed": 923,
+      "oob_clipped": 81
+    },
+    "log": [
+      {
+        "id": "train-00416",
+        "issue": "oob_clipped",
+        "span": [
+          43,
+          87,
+          "BATTERY#NEUTRAL"
+        ],
+        "len": 85
+      },
+      {
+        "id": "train-00592",
+        "issue": "oob_clipped",
+        "span": [
+          144,
+          162,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 160
+      },
+      {
+        "id": "train-00594",
+        "issue": "oob_clipped",
+        "span": [
+          181,
+          227,
+          "DESIGN#NEGATIVE"
+        ],
+        "len": 225
+      },
+      {
+        "id": "train-00632",
+        "issue": "oob_clipped",
+        "span": [
+          92,
+          124,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 122
+      },
+      {
+        "id": "train-00831",
+        "issue": "oob_clipped",
+        "span": [
+          8,
+          89,
+          "PERFORMANCE#NEUTRAL"
+        ],
+        "len": 87
+      },
+      {
+        "id": "train-01038",
+        "issue": "oob_clipped",
+        "span": [
+          107,
+          121,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 119
+      },
+      {
+        "id": "train-01059",
+        "issue": "oob_clipped",
+        "span": [
+          92,
+          173,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 171
+      },
+      {
+        "id": "train-01186",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          97,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 95
+      },
+      {
+        "id": "train-01213",
+        "issue": "oob_clipped",
+        "span": [
+          62,
+          87,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 85
+      },
+      {
+        "id": "train-01348",
+        "issue": "oob_clipped",
+        "span": [
+          81,
+          111,
+          "GENERAL#NEGATIVE"
+        ],
+        "len": 109
+      },
+      {
+        "id": "train-01351",
+        "issue": "oob_clipped",
+        "span": [
+          115,
+          154,
+          "DESIGN#POSITIVE"
+        ],
+        "len": 152
+      },
+      {
+        "id": "train-01608",
+        "issue": "oob_clipped",
+        "span": [
+          64,
+          151,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 149
+      },
+      {
+        "id": "train-01686",
+        "issue": "oob_clipped",
+        "span": [
+          94,
+          138,
+          "DESIGN#NEUTRAL"
+        ],
+        "len": 136
+      },
+      {
+        "id": "train-01800",
+        "issue": "oob_clipped",
+        "span": [
+          59,
+          174,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 172
+      },
+      {
+        "id": "train-01809",
+        "issue": "oob_clipped",
+        "span": [
+          26,
+          95,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 93
+      },
+      {
+        "id": "train-01839",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          83,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "train-01859",
+        "issue": "oob_clipped",
+        "span": [
+          26,
+          82,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 80
+      },
+      {
+        "id": "train-01930",
+        "issue": "oob_clipped",
+        "span": [
+          61,
+          241,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 239
+      },
+      {
+        "id": "train-01939",
+        "issue": "oob_clipped",
+        "span": [
+          53,
+          109,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 107
+      },
+      {
+        "id": "train-02067",
+        "issue": "oob_clipped",
+        "span": [
+          58,
+          101,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 99
+      },
+      {
+        "id": "train-02107",
+        "issue": "oob_clipped",
+        "span": [
+          25,
+          111,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 109
+      },
+      {
+        "id": "train-02168",
+        "issue": "oob_clipped",
+        "span": [
+          60,
+          84,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 82
+      },
+      {
+        "id": "train-02247",
+        "issue": "oob_clipped",
+        "span": [
+          61,
+          103,
+          "DESIGN#NEUTRAL"
+        ],
+        "len": 101
+      },
+      {
+        "id": "train-02346",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          177,
+          "CAMERA#NEUTRAL"
+        ],
+        "len": 153
+      },
+      {
+        "id": "train-02396",
+        "issue": "oob_clipped",
+        "span": [
+          265,
+          319,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 317
+      },
+      {
+        "id": "train-02592",
+        "issue": "oob_clipped",
+        "span": [
+          25,
+          89,
+          "BATTERY#POSITIVE"
+        ],
+        "len": 87
+      },
+      {
+        "id": "train-02771",
+        "issue": "oob_clipped",
+        "span": [
+          92,
+          110,
+          "PRICE#POSITIVE"
+        ],
+        "len": 108
+      },
+      {
+        "id": "train-02950",
+        "issue": "oob_clipped",
+        "span": [
+          17,
+          99,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 89
+      },
+      {
+        "id": "train-03013",
+        "issue": "oob_clipped",
+        "span": [
+          210,
+          252,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 250
+      },
+      {
+        "id": "train-03034",
+        "issue": "oob_clipped",
+        "span": [
+          137,
+          175,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 173
+      },
+      {
+        "id": "train-03227",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          91,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 89
+      },
+      {
+        "id": "train-03263",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          93,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 83
+      },
+      {
+        "id": "train-03265",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          97,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 95
+      },
+      {
+        "id": "train-03276",
+        "issue": "oob_clipped",
+        "span": [
+          20,
+          106,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 104
+      },
+      {
+        "id": "train-03312",
+        "issue": "oob_clipped",
+        "span": [
+          36,
+          90,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 88
+      },
+      {
+        "id": "train-03405",
+        "issue": "oob_clipped",
+        "span": [
+          57,
+          83,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "train-03481",
+        "issue": "oob_clipped",
+        "span": [
+          51,
+          101,
+          "GENERAL#NEGATIVE"
+        ],
+        "len": 91
+      },
+      {
+        "id": "train-03631",
+        "issue": "oob_clipped",
+        "span": [
+          70,
+          126,
+          "SER&ACC#NEGATIVE"
+        ],
+        "len": 124
+      },
+      {
+        "id": "train-03669",
+        "issue": "oob_clipped",
+        "span": [
+          46,
+          82,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 80
+      },
+      {
+        "id": "train-03718",
+        "issue": "oob_clipped",
+        "span": [
+          185,
+          214,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 212
+      },
+      {
+        "id": "train-03892",
+        "issue": "oob_clipped",
+        "span": [
+          58,
+          88,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 86
+      },
+      {
+        "id": "train-03916",
+        "issue": "oob_clipped",
+        "span": [
+          244,
+          286,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 284
+      },
+      {
+        "id": "train-04031",
+        "issue": "oob_clipped",
+        "span": [
+          82,
+          115,
+          "CAMERA#NEGATIVE"
+        ],
+        "len": 113
+      },
+      {
+        "id": "train-04111",
+        "issue": "oob_clipped",
+        "span": [
+          109,
+          132,
+          "GENERAL#NEGATIVE"
+        ],
+        "len": 130
+      },
+      {
+        "id": "train-04177",
+        "issue": "oob_clipped",
+        "span": [
+          647,
+          695,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 693
+      },
+      {
+        "id": "train-04206",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          109,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 107
+      },
+      {
+        "id": "train-04268",
+        "issue": "oob_clipped",
+        "span": [
+          178,
+          221,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 219
+      },
+      {
+        "id": "train-04269",
+        "issue": "oob_clipped",
+        "span": [
+          31,
+          120,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 110
+      },
+      {
+        "id": "train-04308",
+        "issue": "oob_clipped",
+        "span": [
+          97,
+          117,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 115
+      },
+      {
+        "id": "train-04326",
+        "issue": "oob_clipped",
+        "span": [
+          101,
+          115,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 113
+      },
+      {
+        "id": "train-04331",
+        "issue": "oob_clipped",
+        "span": [
+          69,
+          109,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 107
+      },
+      {
+        "id": "train-04471",
+        "issue": "oob_clipped",
+        "span": [
+          62,
+          91,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 89
+      },
+      {
+        "id": "train-04480",
+        "issue": "oob_clipped",
+        "span": [
+          25,
+          83,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "train-04571",
+        "issue": "oob_clipped",
+        "span": [
+          101,
+          192,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 190
+      },
+      {
+        "id": "train-04606",
+        "issue": "oob_clipped",
+        "span": [
+          151,
+          164,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 162
+      },
+      {
+        "id": "train-04820",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          37,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 35
+      },
+      {
+        "id": "train-04943",
+        "issue": "oob_clipped",
+        "span": [
+          63,
+          99,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 97
+      },
+      {
+        "id": "train-05197",
+        "issue": "oob_clipped",
+        "span": [
+          35,
+          110,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 108
+      },
+      {
+        "id": "train-05277",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          220,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 218
+      },
+      {
+        "id": "train-05471",
+        "issue": "oob_clipped",
+        "span": [
+          67,
+          86,
+          "DESIGN#NEGATIVE"
+        ],
+        "len": 84
+      },
+      {
+        "id": "train-05551",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          112,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 87
+      },
+      {
+        "id": "train-05770",
+        "issue": "oob_clipped",
+        "span": [
+          113,
+          133,
+          "CAMERA#NEUTRAL"
+        ],
+        "len": 131
+      },
+      {
+        "id": "train-05779",
+        "issue": "oob_clipped",
+        "span": [
+          127,
+          161,
+          "GENERAL#NEGATIVE"
+        ],
+        "len": 159
+      },
+      {
+        "id": "train-05791",
+        "issue": "oob_clipped",
+        "span": [
+          48,
+          83,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "train-05843",
+        "issue": "oob_clipped",
+        "span": [
+          22,
+          89,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 87
+      },
+      {
+        "id": "train-06182",
+        "issue": "oob_clipped",
+        "span": [
+          68,
+          99,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 97
+      },
+      {
+        "id": "train-06199",
+        "issue": "oob_clipped",
+        "span": [
+          105,
+          120,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 118
+      },
+      {
+        "id": "train-06495",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          35,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 10
+      },
+      {
+        "id": "train-06733",
+        "issue": "oob_clipped",
+        "span": [
+          77,
+          142,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 140
+      },
+      {
+        "id": "train-06832",
+        "issue": "oob_clipped",
+        "span": [
+          47,
+          109,
+          "SCREEN#NEGATIVE"
+        ],
+        "len": 107
+      },
+      {
+        "id": "train-06906",
+        "issue": "oob_clipped",
+        "span": [
+          96,
+          126,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 124
+      },
+      {
+        "id": "train-07081",
+        "issue": "oob_clipped",
+        "span": [
+          166,
+          183,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 181
+      },
+      {
+        "id": "train-07181",
+        "issue": "oob_clipped",
+        "span": [
+          72,
+          107,
+          "BATTERY#NEUTRAL"
+        ],
+        "len": 105
+      },
+      {
+        "id": "train-07197",
+        "issue": "oob_clipped",
+        "span": [
+          54,
+          83,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "train-07273",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          99,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 97
+      },
+      {
+        "id": "train-07489",
+        "issue": "oob_clipped",
+        "span": [
+          238,
+          257,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 255
+      },
+      {
+        "id": "train-07492",
+        "issue": "oob_clipped",
+        "span": [
+          66,
+          82,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 80
+      },
+      {
+        "id": "train-07556",
+        "issue": "oob_clipped",
+        "span": [
+          63,
+          91,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 89
+      },
+      {
+        "id": "train-07569",
+        "issue": "oob_clipped",
+        "span": [
+          34,
+          83,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "train-07761",
+        "issue": "oob_clipped",
+        "span": [
+          104,
+          126,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 124
+      },
+      {
+        "id": "train-07773",
+        "issue": "oob_clipped",
+        "span": [
+          94,
+          138,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 136
+      }
+    ]
+  },
+  "dev": {
+    "stats": {
+      "comments": 1112,
+      "spans": 3582,
+      "comments_without_spans": 26,
+      "spans_per_comment_mean": 3.22,
+      "spans_per_comment_max": 11,
+      "comment_tokens_median_p95_p99_max": [
+        29.0,
+        79,
+        115,
+        205
+      ],
+      "span_chars_median_max": [
+        23.0,
+        271
+      ],
+      "char_coverage": 0.6451,
+      "comments_without_diacritics": 0,
+      "aspects": {
+        "GENERAL": 802,
+        "PERFORMANCE": 739,
+        "BATTERY": 573,
+        "FEATURES": 383,
+        "CAMERA": 318,
+        "SER&ACC": 236,
+        "DESIGN": 234,
+        "SCREEN": 144,
+        "PRICE": 135,
+        "STORAGE": 18
+      },
+      "polarities": {
+        "POSITIVE": 2296,
+        "NEGATIVE": 1062,
+        "NEUTRAL": 224
+      },
+      "labels": {
+        "GENERAL#POSITIVE": 648,
+        "PERFORMANCE#POSITIVE": 447,
+        "BATTERY#POSITIVE": 349,
+        "PERFORMANCE#NEGATIVE": 258,
+        "FEATURES#NEGATIVE": 237,
+        "CAMERA#POSITIVE": 188,
+        "DESIGN#POSITIVE": 184,
+        "SER&ACC#POSITIVE": 181,
+        "BATTERY#NEGATIVE": 175,
+        "FEATURES#POSITIVE": 132,
+        "GENERAL#NEGATIVE": 119,
+        "CAMERA#NEGATIVE": 94,
+        "PRICE#POSITIVE": 79,
+        "SCREEN#POSITIVE": 76,
+        "SCREEN#NEGATIVE": 61,
+        "SER&ACC#NEGATIVE": 51,
+        "BATTERY#NEUTRAL": 49,
+        "DESIGN#NEGATIVE": 46,
+        "PRICE#NEUTRAL": 37,
+        "CAMERA#NEUTRAL": 36,
+        "GENERAL#NEUTRAL": 35,
+        "PERFORMANCE#NEUTRAL": 34,
+        "PRICE#NEGATIVE": 19,
+        "FEATURES#NEUTRAL": 14,
+        "STORAGE#POSITIVE": 12,
+        "SCREEN#NEUTRAL": 7,
+        "DESIGN#NEUTRAL": 4,
+        "STORAGE#NEUTRAL": 4,
+        "SER&ACC#NEUTRAL": 4,
+        "STORAGE#NEGATIVE": 2
+      }
+    },
+    "checks": {
+      "spans_mid_word": 104,
+      "records": 1112,
+      "spans": 3582,
+      "unsorted_records": 69,
+      "whitespace_trimmed": 144,
+      "records_without_spans": 26,
+      "non_nfc_records": 33,
+      "oob_clipped": 14
+    },
+    "log": [
+      {
+        "id": "dev-00037",
+        "issue": "oob_clipped",
+        "span": [
+          275,
+          293,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 291
+      },
+      {
+        "id": "dev-00039",
+        "issue": "oob_clipped",
+        "span": [
+          140,
+          165,
+          "GENERAL#NEGATIVE"
+        ],
+        "len": 163
+      },
+      {
+        "id": "dev-00060",
+        "issue": "oob_clipped",
+        "span": [
+          40,
+          86,
+          "CAMERA#POSITIVE"
+        ],
+        "len": 84
+      },
+      {
+        "id": "dev-00155",
+        "issue": "oob_clipped",
+        "span": [
+          74,
+          92,
+          "DESIGN#POSITIVE"
+        ],
+        "len": 90
+      },
+      {
+        "id": "dev-00274",
+        "issue": "oob_clipped",
+        "span": [
+          51,
+          81,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 79
+      },
+      {
+        "id": "dev-00323",
+        "issue": "oob_clipped",
+        "span": [
+          83,
+          177,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 175
+      },
+      {
+        "id": "dev-00352",
+        "issue": "oob_clipped",
+        "span": [
+          32,
+          96,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 86
+      },
+      {
+        "id": "dev-00542",
+        "issue": "oob_clipped",
+        "span": [
+          97,
+          180,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 178
+      },
+      {
+        "id": "dev-00699",
+        "issue": "oob_clipped",
+        "span": [
+          70,
+          116,
+          "FEATURES#NEGATIVE"
+        ],
+        "len": 114
+      },
+      {
+        "id": "dev-00741",
+        "issue": "oob_clipped",
+        "span": [
+          186,
+          194,
+          "GENERAL#NEGATIVE"
+        ],
+        "len": 192
+      },
+      {
+        "id": "dev-00784",
+        "issue": "oob_clipped",
+        "span": [
+          79,
+          93,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 91
+      },
+      {
+        "id": "dev-00934",
+        "issue": "oob_clipped",
+        "span": [
+          40,
+          98,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 96
+      },
+      {
+        "id": "dev-01021",
+        "issue": "oob_clipped",
+        "span": [
+          54,
+          102,
+          "BATTERY#POSITIVE"
+        ],
+        "len": 100
+      },
+      {
+        "id": "dev-01085",
+        "issue": "oob_clipped",
+        "span": [
+          56,
+          87,
+          "CAMERA#NEGATIVE"
+        ],
+        "len": 85
+      }
+    ]
+  },
+  "test": {
+    "stats": {
+      "comments": 2225,
+      "spans": 7043,
+      "comments_without_spans": 39,
+      "spans_per_comment_mean": 3.17,
+      "spans_per_comment_max": 11,
+      "comment_tokens_median_p95_p99_max": [
+        29,
+        77,
+        109,
+        168
+      ],
+      "span_chars_median_max": [
+        23,
+        294
+      ],
+      "char_coverage": 0.6277,
+      "comments_without_diacritics": 3,
+      "aspects": {
+        "GENERAL": 1618,
+        "PERFORMANCE": 1368,
+        "BATTERY": 1114,
+        "FEATURES": 823,
+        "CAMERA": 617,
+        "SER&ACC": 524,
+        "DESIGN": 410,
+        "SCREEN": 276,
+        "PRICE": 259,
+        "STORAGE": 34
+      },
+      "polarities": {
+        "POSITIVE": 4333,
+        "NEGATIVE": 2289,
+        "NEUTRAL": 421
+      },
+      "labels": {
+        "GENERAL#POSITIVE": 1292,
+        "PERFORMANCE#POSITIVE": 770,
+        "BATTERY#POSITIVE": 641,
+        "FEATURES#NEGATIVE": 533,
+        "PERFORMANCE#NEGATIVE": 520,
+        "SER&ACC#POSITIVE": 420,
+        "BATTERY#NEGATIVE": 404,
+        "CAMERA#POSITIVE": 353,
+        "DESIGN#POSITIVE": 298,
+        "GENERAL#NEGATIVE": 262,
+        "FEATURES#POSITIVE": 258,
+        "CAMERA#NEGATIVE": 186,
+        "SCREEN#POSITIVE": 163,
+        "PRICE#POSITIVE": 123,
+        "SCREEN#NEGATIVE": 103,
+        "SER&ACC#NEGATIVE": 101,
+        "DESIGN#NEGATIVE": 97,
+        "PERFORMANCE#NEUTRAL": 78,
+        "CAMERA#NEUTRAL": 78,
+        "PRICE#NEGATIVE": 71,
+        "BATTERY#NEUTRAL": 69,
+        "PRICE#NEUTRAL": 65,
+        "GENERAL#NEUTRAL": 64,
+        "FEATURES#NEUTRAL": 32,
+        "STORAGE#POSITIVE": 15,
+        "DESIGN#NEUTRAL": 15,
+        "STORAGE#NEGATIVE": 12,
+        "SCREEN#NEUTRAL": 10,
+        "STORAGE#NEUTRAL": 7,
+        "SER&ACC#NEUTRAL": 3
+      }
+    },
+    "checks": {
+      "spans_mid_word": 200,
+      "records": 2225,
+      "spans": 7043,
+      "whitespace_trimmed": 215,
+      "non_nfc_records": 71,
+      "unsorted_records": 147,
+      "oob_clipped": 27,
+      "records_without_spans": 39
+    },
+    "log": [
+      {
+        "id": "test-00067",
+        "issue": "oob_clipped",
+        "span": [
+          40,
+          115,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 105
+      },
+      {
+        "id": "test-00159",
+        "issue": "oob_clipped",
+        "span": [
+          48,
+          82,
+          "FEATURES#POSITIVE"
+        ],
+        "len": 80
+      },
+      {
+        "id": "test-00224",
+        "issue": "oob_clipped",
+        "span": [
+          26,
+          101,
+          "SCREEN#NEGATIVE"
+        ],
+        "len": 99
+      },
+      {
+        "id": "test-00232",
+        "issue": "oob_clipped",
+        "span": [
+          136,
+          178,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 176
+      },
+      {
+        "id": "test-00368",
+        "issue": "oob_clipped",
+        "span": [
+          80,
+          118,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 116
+      },
+      {
+        "id": "test-00371",
+        "issue": "oob_clipped",
+        "span": [
+          67,
+          92,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 90
+      },
+      {
+        "id": "test-00457",
+        "issue": "oob_clipped",
+        "span": [
+          71,
+          109,
+          "SCREEN#NEGATIVE"
+        ],
+        "len": 107
+      },
+      {
+        "id": "test-00568",
+        "issue": "oob_clipped",
+        "span": [
+          101,
+          142,
+          "CAMERA#POSITIVE"
+        ],
+        "len": 140
+      },
+      {
+        "id": "test-00612",
+        "issue": "oob_clipped",
+        "span": [
+          73,
+          110,
+          "CAMERA#NEGATIVE"
+        ],
+        "len": 108
+      },
+      {
+        "id": "test-00651",
+        "issue": "oob_clipped",
+        "span": [
+          114,
+          132,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 130
+      },
+      {
+        "id": "test-00788",
+        "issue": "oob_clipped",
+        "span": [
+          133,
+          157,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 155
+      },
+      {
+        "id": "test-00830",
+        "issue": "oob_clipped",
+        "span": [
+          264,
+          304,
+          "SER&ACC#NEGATIVE"
+        ],
+        "len": 302
+      },
+      {
+        "id": "test-01003",
+        "issue": "oob_clipped",
+        "span": [
+          76,
+          99,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 97
+      },
+      {
+        "id": "test-01131",
+        "issue": "oob_clipped",
+        "span": [
+          177,
+          191,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 189
+      },
+      {
+        "id": "test-01191",
+        "issue": "oob_clipped",
+        "span": [
+          48,
+          90,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 88
+      },
+      {
+        "id": "test-01277",
+        "issue": "oob_clipped",
+        "span": [
+          60,
+          86,
+          "PERFORMANCE#POSITIVE"
+        ],
+        "len": 84
+      },
+      {
+        "id": "test-01439",
+        "issue": "oob_clipped",
+        "span": [
+          57,
+          87,
+          "DESIGN#NEGATIVE"
+        ],
+        "len": 85
+      },
+      {
+        "id": "test-01456",
+        "issue": "oob_clipped",
+        "span": [
+          86,
+          107,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 105
+      },
+      {
+        "id": "test-01533",
+        "issue": "oob_clipped",
+        "span": [
+          40,
+          113,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 111
+      },
+      {
+        "id": "test-01611",
+        "issue": "oob_clipped",
+        "span": [
+          56,
+          98,
+          "BATTERY#NEGATIVE"
+        ],
+        "len": 96
+      },
+      {
+        "id": "test-01617",
+        "issue": "oob_clipped",
+        "span": [
+          97,
+          126,
+          "SER&ACC#POSITIVE"
+        ],
+        "len": 124
+      },
+      {
+        "id": "test-01742",
+        "issue": "oob_clipped",
+        "span": [
+          71,
+          98,
+          "CAMERA#POSITIVE"
+        ],
+        "len": 96
+      },
+      {
+        "id": "test-01766",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          103,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 101
+      },
+      {
+        "id": "test-01887",
+        "issue": "oob_clipped",
+        "span": [
+          0,
+          83,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 81
+      },
+      {
+        "id": "test-02093",
+        "issue": "oob_clipped",
+        "span": [
+          68,
+          150,
+          "PERFORMANCE#NEGATIVE"
+        ],
+        "len": 148
+      },
+      {
+        "id": "test-02117",
+        "issue": "oob_clipped",
+        "span": [
+          227,
+          245,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 243
+      },
+      {
+        "id": "test-02145",
+        "issue": "oob_clipped",
+        "span": [
+          66,
+          90,
+          "GENERAL#POSITIVE"
+        ],
+        "len": 88
+      }
+    ]
+  }
+}

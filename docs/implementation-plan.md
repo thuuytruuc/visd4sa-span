@@ -121,6 +121,37 @@ Already installed: Temurin JDK 21 and 23 (both arm64); Homebrew Python 3.10.
    - `test_tokenize.py`: forced cuts, `OKPin`, emoji, combining marks.
    - `test_to_bio.py`: hand-written cases, plus a round trip over all of train/dev/test that is skipped if `data/raw` is missing.
 
+**Results (03/11), reproduced by `01_validate.py` and `02_to_bio.py`:**
+| Check | Train | Dev | Test | Total | Spec |
+|---|---|---|---|---|---|
+| Comments / spans | 7,785 / 24,771 | 1,112 / 3,582 | 2,225 / 7,043 | 11,122 / 35,396 | ✅ same |
+| §3.3 statistics (lengths, coverage, aspects, polarities, no-diacritic comments) | | | | | ✅ all identical |
+| Q-1 overlapping pairs | 0 | 0 | 0 | 0 | ✅ |
+| Q-2 out-of-bounds ends clipped | 81 | 14 | 27 | 122 | ✅ |
+| Q-4 non-NFC comments | 227 | 33 | 71 | 331 | ✅ |
+| Q-5 comments with unsorted labels | 471 | 69 | 147 | 687 | (not in spec) |
+| P3 spans with surrounding whitespace trimmed | 923 | 144 | 215 | 1,282 | (not in spec) |
+| Q-3 spans with a mid-word boundary | 720 | 104 | 200 | **1,024** | spec says ~1,141 (see below) |
+| Q-3a boundaries kept as glued words | 611 | 86 | 139 | 836 (2.4% of spans) | ~2.6% ✅ |
+| Q-3b boundaries snapped (P3) | 100 | 15 | 45 | 160 (0.45%) | <0.5% ✅ |
+| Other mid-word boundaries kept | 122 | 20 | 35 | 177 | – |
+| BIO round trip | 7,785/7,785 | 1,112/1,112 | 2,225/2,225 | **100%** | ≈100% ✅ |
+| Gold boundaries unreachable without gold cuts | 122 | 20 | 34 | 176 / 70,792 (0.25%) | – |
+| … same, with the glued-word split off (E5(a)) | 733 | 106 | 173 | 1,012 (1.43%) | – |
+
+Details:
+- **Q-3 count:** no word-character definition reproduces 1,141. Letters, marks and digits give 1,024 spans; `isalnum` or `\w` gives 1,021; counting boundaries rather than spans gives 1,173. The original `inspect_*.py` scripts aren't in the repo, so the report should use the reproducible 1,024.
+- **Q-3b snap rule** (`snap_boundaries`): extend a boundary to the edge of its letter run only when
+  - it is not a glued-word boundary,
+  - the left-out fragment is ≤2 characters,
+  - the whole run is one syllable in VnCoreNLP's vocabulary (6,250 syllables, read from `vi-vocab`),
+  - the result doesn't overlap a neighbouring span.
+
+  Boundaries never move inward. A sample of 25 snaps was all correct (`ị lỗi` → `bị lỗi`, `hận diện` → `Nhận diện`, `đuố` → `đuối`). Of the 177 kept "other" boundaries, the ones with fragments >2 characters were all glued lowercase words (`rồi|lỗi`, `4000|Màn`). The non-syllable ones were mostly glued words next to digits or acronyms, plus a few annotation slips the rule can't confirm (`o|k..`, `f|reefire`); those count as E-ANN.
+- **Glued-word rule:** split lower→Upper+lower only with ≥2 letters on the left, so typos like `đIện` and `tôI` stay whole. Split UPPER(≥2)→Upper+lower (`OKPin`). Never split inside protected camel-case words (`iPhone`, `mAh`, `YouTube`, `WiFi`, `iOS`, …).
+- **Inference ceiling:** without gold cuts, 0.25% of gold boundaries fall inside a token, so they can never be matched exactly. Turning off the glued-word split raises that to 1.43%, which is a direct argument for P2 in E5(a).
+- `reports/bio_conversion.json` quotes dataset text (snap before/after), so it stays local and git-ignored. `reports/data_validation.json` (counts and offsets only) is committed.
+
 **Done when:**
 - `check_env.py` passes on the laptop under Python 3.10
 - `setup_gpu.sh` is in the repo (rerun it on the next rental to produce `reports/env.txt` from this repo's version)

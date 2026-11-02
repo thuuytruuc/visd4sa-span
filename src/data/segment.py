@@ -42,3 +42,29 @@ def get_vncorenlp(max_heap_size: str = "-Xmx2g"):
         )
     finally:
         os.chdir(cwd)
+
+
+def load_syllables(path: Path = VNCORENLP_DIR / "models" / "wordsegmenter" / "vi-vocab") -> frozenset[str]:
+    """Lowercased NFC syllables from VnCoreNLP's word vocabulary (a serialized java.util.HashSet).
+
+    Used by P3 to decide whether a letter run cut by a span boundary is one real syllable.
+    Reads the serialized strings directly (TC_STRING: 0x74 + uint16 length + UTF-8), no JVM needed.
+    """
+    import struct
+    import unicodedata
+
+    data = Path(path).read_bytes()
+    words, i = [], 0
+    while (j := data.find(b"\x74", i)) >= 0 and j + 3 <= len(data):
+        n = struct.unpack(">H", data[j + 1:j + 3])[0]
+        try:
+            word = data[j + 3:j + 3 + n].decode("utf-8")
+        except UnicodeDecodeError:
+            i = j + 1
+            continue
+        if n and word.strip() == word and "\x00" not in word:
+            words.append(word)
+            i = j + 3 + n
+        else:
+            i = j + 1
+    return frozenset(unicodedata.normalize("NFC", s).lower() for w in words for s in w.split())

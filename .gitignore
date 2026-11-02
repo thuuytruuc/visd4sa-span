@@ -11,6 +11,9 @@ checkpoints/
 *.joblib
 *.pkl
 
+# Generated reports that quote dataset text (spec §3.1: no data in the repo)
+reports/bio_conversion.json
+
 # Training logs (downloaded from the GPU box; not committed)
 logs/
 
