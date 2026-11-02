@@ -1,0 +1,14 @@
+# Versions current on PyPI as of 2026-11-02 (spec §8). Pin the rest once the environment runs.
+transformers==5.22.1
+sklearn-crfsuite==0.5.0
+seqeval==1.2.2
+py_vncorenlp==0.1.4   # needs a Java JDK
+underthesea==9.5.0    # fallback word segmenter (P4)
+scikit-learn
+torch
+streamlit
+numpy
+pandas
+pyyaml
+matplotlib
+pytest

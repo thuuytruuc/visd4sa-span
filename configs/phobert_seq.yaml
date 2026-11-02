@@ -1,0 +1,7 @@
+model_name: vinai/phobert-base-v2
+seeds: [42, 1234, 2026]
+lr: 3.0e-5
+epochs: 5
+batch_size: 16
+max_length: 256
+warmup_ratio: 0.1

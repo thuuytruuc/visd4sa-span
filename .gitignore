@@ -1,0 +1,41 @@
+# Data: UIT-ViSD4SA has no LICENSE — never commit it (spec §3.1). Use scripts/00_download_data.sh
+data/*
+!data/.gitkeep
+
+# Model checkpoints (trained locally on GPU, not submitted — spec §8)
+checkpoints/
+*.pt
+*.bin
+*.safetensors
+*.crfsuite
+*.joblib
+*.pkl
+
+# VnCoreNLP models downloaded by py_vncorenlp
+vncorenlp/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.pytest_cache/
+.ipynb_checkpoints/
+*.egg-info/
+
+# LaTeX build artifacts
+report/*.aux
+report/*.log
+report/*.out
+report/*.bbl
+report/*.blg
+report/*.toc
+report/*.synctex.gz
+report/*.fls
+report/*.fdb_latexmk
+
+# OS / editors
+.DS_Store
+.vscode/
+.idea/
