@@ -13,15 +13,26 @@ Given a review, the system outputs opinion spans `[start, end)` labelled `ASPECT
 
 ## Setup
 
-Python 3.12 and a Java JDK (21 recommended, for `py_vncorenlp`):
+Python 3.10 and a Java JDK (21 recommended, for `py_vncorenlp`). `torch` is installed separately because the build depends on the machine:
 
 ```bash
-python3.12 -m venv .venv && source .venv/bin/activate
+python3.10 -m venv .venv && source .venv/bin/activate
+pip install -U pip
+pip install torch==2.14.1        # laptop (CPU)
 pip install -r requirements.txt
-export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS
+python scripts/setup_vncorenlp.py
+python scripts/check_env.py
 ```
 
-Preprocessing, the ML system and the demo run on a laptop (tested target: MacBook Air M2, 16 GB). PhoBERT training runs on a rented GPU (1× RTX 4090 on vast.ai); see Phase 1b of the [implementation plan](docs/implementation-plan.md).
+On macOS, `src/data/segment.py` picks JDK 21 automatically when `JAVA_HOME` is unset.
+
+Preprocessing, the ML system and the demo run on a laptop (tested: MacBook Air M2, 16 GB). PhoBERT training runs on a rented GPU (EzyCloudX, 1× RTX 3080 10 GB). On a fresh container:
+
+```bash
+bash scripts/setup_gpu.sh && source /root/venv/bin/activate
+```
+
+See spec §8.1 and Phase 1b of the [implementation plan](docs/implementation-plan.md).
 
 ## Data
 

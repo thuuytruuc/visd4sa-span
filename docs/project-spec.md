@@ -4,12 +4,11 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản spec | v2.4 (2026-11-02: máy local MacBook Air M2 16 GB; huấn luyện PhoBERT trên GPU thuê vast.ai RTX 4090) |
+| Phiên bản spec | v2.4 (2026-11-03: hạ tầng GPU thuê EzyCloudX RTX 3080; chốt phiên bản Python/torch/transformers; thêm `setup_gpu.sh`) |
 | Căn cứ | Đề bài *Course Project: Natural Language Processing*, HK1 2026–2027, Khoa KH&KT Máy tính, ĐH Bách Khoa TP.HCM, GVHD TS. Trương Vĩnh Lân, **v1.1** (file `mlAssignments_v1.1_english.pdf`) |
 | Hướng trong đề | 3.2 Information Extraction (gán nhãn chuỗi) + 3.1 Text Classification (phân loại cảm xúc) |
 | Thời lượng | 2026-11-02 → **2026-11-15 (deadline)**, 14 ngày |
-| Nhóm | 2 thành viên; không thuyết trình |
-| Phần cứng | Local: MacBook Air M2, 16 GB RAM, 512 GB SSD. GPU: thuê vast.ai, 1× RTX 4090 (24 GB) |
+| Nhóm | 2 thành viên; không thuyết trình; GPU thuê theo giờ trên **EzyCloudX** (RTX 3080 10 GB, mục 8.1) |
 | Báo cáo | **LaTeX, tiếng Anh, ngắn gọn** |
 
 Quy tắc dùng tài liệu này:
@@ -310,7 +309,7 @@ Lưu ý: điểm cắt cưỡng bức dùng nhãn vàng nên **chỉ áp dụng 
 | P4 | **Tách từ tiếng Việt bằng VnCoreNLP RDRSegmenter** (`py_vncorenlp`) | Word segmentation | PhoBERT được pretrain trên văn bản tách từ bằng RDRSegmenter, nên dùng cùng công cụ để tránh lệch phân phối đầu vào. Tách từ gom âm tiết thành từ ghép ("kiểu_dáng", "nhân_viên") | PhoBERT; CRF trong ablation E5 |
 
 Ghi chú:
-- P4: `py_vncorenlp` cần **Java** (máy nhóm cài được). Dự phòng `underthesea`, chỉ dùng nếu VnCoreNLP không chạy; nếu chuyển thì ghi rõ trong báo cáo. Tách từ phải làm **riêng trên từng đoạn giữa các điểm cắt biên span**, để không gộp hai âm tiết ở hai bên biên thành một từ.
+- P4: `py_vncorenlp` cần **Java**, chỉ cài và chạy **trên laptop** của nhóm. Kết quả tách từ được lưu thành file và tải lên máy GPU, nên máy GPU không cần Java. Dự phòng `underthesea`, chỉ dùng nếu VnCoreNLP không chạy; nếu chuyển thì ghi rõ trong báo cáo. Tách từ phải làm **riêng trên từng đoạn giữa các điểm cắt biên span**, để không gộp hai âm tiết ở hai bên biên thành một từ. Lúc suy luận trong demo (chạy trên laptop), P4 gọi VnCoreNLP trực tiếp.
 - Chữ thường hoá chỉ là **một đặc trưng của CRF** (R1), không tính là kỹ thuật tiền xử lý riêng.
 - **Không bỏ stop-word**: với bước 1 nó phá chuỗi token cần gán nhãn; với bước 2 các từ phủ định ("không", "chẳng", "chưa") mang nghĩa đảo cảm xúc. Nêu lý do này trong báo cáo, vì stop-word removal có trong danh sách gợi ý của đề.
 - Không chuẩn hoá teencode và không khôi phục dấu (chỉ 7 câu không dấu). Nêu trong phần hạn chế.
@@ -331,7 +330,7 @@ So sánh biểu diễn trong báo cáo: **R1 vs R3** ở bước 1, **R2 vs R3**
 |---|---|---|---|---|
 | M1 | **CRF** (`sklearn-crfsuite`) | SYS-ML / bước 1 | ML (mô hình xác suất cho chuỗi) | L-BFGS, c1 ∈ {0,01; 0,1; 0,5}, c2 ∈ {0,01; 0,1; 0,5}, max_iter 200 |
 | M2 | **Logistic Regression** (`scikit-learn`) | SYS-ML / bước 2 | ML | C ∈ {0,1; 1; 10}; `class_weight` ∈ {None, balanced} |
-| M3 | **PhoBERT token classification** | SYS-DL / bước 1 | DL (transformer) | `vinai/phobert-base` hoặc `phobert-base-v2` (xác nhận trên Hugging Face trước khi chốt); lr 2e-5–5e-5; 5–10 epoch; batch 16; max_len 256; warmup 10% |
+| M3 | **PhoBERT token classification** | SYS-DL / bước 1 | DL (transformer) | `vinai/phobert-base` (đã chạy thử trên GPU ngày 2026-11-03); lr 2e-5–5e-5; 5–10 epoch; batch hiệu dụng 16; max_len 256; warmup 10%; fp16 |
 | M4 | **PhoBERT sequence classification** | SYS-DL / bước 2 | DL (transformer) | Như M3; đầu vào `"<khía cạnh> </s> <span>"` |
 | M5 | Bản một bước 30 nhãn (CRF và/hoặc PhoBERT) | Đối chứng | | Như M1/M3. **[COULD]** |
 
@@ -340,7 +339,9 @@ Lưu ý triển khai PhoBERT:
 - Subword: chỉ subword đầu của mỗi từ mang nhãn, các subword còn lại gán `-100` (bỏ qua khi tính loss).
 - Giải mã: nhãn dự đoán theo từ → âm tiết → offset ký tự gốc.
 - Sửa chuỗi BIO không hợp lệ (I đứng sau O) theo quy tắc chuẩn: coi I mở đầu một span mới. Ghi rõ quy tắc trong báo cáo.
-- Huấn luyện trên **GPU thuê vast.ai (RTX 4090)**; mọi phần khác (tiền xử lý, VnCoreNLP, CRF, LR, demo) chạy trên Mac. Lưu checkpoint tốt nhất theo dev F1 rồi chép về Mac.
+- Huấn luyện trên **GPU thuê RTX 3080 10 GB** (mục 8.1); lưu checkpoint tốt nhất theo dev F1 rồi tải về laptop.
+- **Giới hạn VRAM 10 GB:** luôn bật `fp16=True` và **dynamic padding** (`DataCollatorForTokenClassification` / `DataCollatorWithPadding`), không pad cố định 256. Bắt đầu với batch 16; nếu OOM thì dùng **batch 8 × `gradient_accumulation_steps=2`** (batch hiệu dụng vẫn 16). Ghi cấu hình thực tế vào báo cáo.
+- Debug trên laptop (CPU, `--limit` nhỏ, 1 epoch) trước khi thuê GPU.
 
 ### 5.6 Suy luận end-to-end (`src/pipeline/predict.py`)
 
@@ -359,7 +360,7 @@ Yêu cầu:
 - Hiển thị văn bản với span được tô màu: màu theo cảm xúc, nhãn khía cạnh gắn kèm.
 - Bảng tóm tắt: khía cạnh → cảm xúc → đoạn trích.
 - Hiển thị thời gian xử lý của mỗi hệ thống.
-- Tải model một lần khi khởi động (`st.cache_resource`), không huấn luyện trong app.
+- Tải model một lần khi khởi động (`st.cache_resource`), không huấn luyện trong app. PhoBERT chạy suy luận trên **CPU của laptop** bằng checkpoint đã tải về từ máy GPU.
 - Chụp 2–3 ảnh màn hình đưa vào báo cáo và README; README ghi rõ các bước để người chấm tự chạy demo trên máy của mình.
 - [COULD] Dán nhiều bình luận → biểu đồ tỉ lệ cảm xúc theo khía cạnh.
 
@@ -367,7 +368,7 @@ Yêu cầu:
 
 ## 6. Thí nghiệm
 
-Mọi thí nghiệm: chọn siêu tham số trên **dev**; **test chỉ dùng một lần ở cuối** cho cấu hình đã chốt. PhoBERT chạy **3 seed** (42, 1234, 2026), báo cáo mean ± std. Mô hình ML tất định chạy 1 lần.
+Mọi thí nghiệm: chọn siêu tham số trên **dev**; **test chỉ dùng một lần ở cuối** cho cấu hình đã chốt. PhoBERT chạy **3 seed** (42, 1234, 2026), báo cáo mean ± std. Mô hình ML tất định chạy 1 lần. Mọi lần chạy PhoBERT dùng **cùng một loại GPU** (RTX 3080) để mean ± std nhất quán.
 
 | ID | Câu hỏi | Thiết lập | Chỉ số chính | Ưu tiên |
 |---|---|---|---|---|
@@ -450,17 +451,18 @@ Quy trình:
 ```
 visd4sa-span/
 ├── README.md                    # cài đặt, tải dữ liệu, chạy từng bước, chạy web demo local
-├── requirements.txt             # phiên bản cố định
+├── requirements.txt             # phiên bản cố định; KHÔNG ghi torch (cài riêng theo CUDA)
 ├── configs/                     # YAML cho từng thí nghiệm (seed, siêu tham số)
 ├── scripts/
 │   ├── 00_download_data.sh      # clone đúng commit + kiểm tra SHA-256 (không commit dữ liệu)
 │   ├── 01_validate.py
 │   ├── 02_to_bio.py
 │   ├── 03_preprocess.py
-│   ├── 04_train_stage1.py       # --model crf|phobert
-│   ├── 05_train_stage2.py       # --model majority|lr|phobert
+│   ├── 04_train_stage1.py       # --model crf|phobert; --seed; --limit (chạy thử)
+│   ├── 05_train_stage2.py       # --model majority|lr|phobert; --seed; --limit
 │   ├── 06_evaluate.py           # exact/partial/triple F1, confusion matrix, bảng LaTeX
 │   ├── 07_error_sample.py
+│   ├── setup_gpu.sh             # dựng môi trường trên container GPU mới (mục 8.1)
 │   ├── inspect_visd4sa.py       # thống kê dữ liệu (đã có)
 │   ├── inspect_bad_spans.py     # kiểm tra span lỗi (đã có)
 │   └── stats_visd4sa.py         # thống kê bổ sung (đã có)
@@ -473,20 +475,50 @@ visd4sa-span/
 ├── tests/                       # pytest: tokenize, to_bio round-trip, span_metrics
 ├── app/streamlit_app.py         # web demo (chạy local)
 ├── report/                      # LaTeX: main.tex, references.bib; bảng/hình lấy từ reports/
-├── reports/                     # kết quả, bảng, hình, lỗi
+├── reports/                     # kết quả, bảng, hình, lỗi; env.txt (phiên bản môi trường GPU)
 └── data/                        # .gitignore — không nộp
 ```
 
 Quy tắc tái lập:
 - Seed cố định cho `random`, `numpy`, `torch`, và trong `transformers`.
-- `requirements.txt` ghi phiên bản cụ thể. Phiên bản hiện hành trên PyPI (kiểm tra ngày 2026-11-02): `transformers` 5.22.1, `sklearn-crfsuite` 0.5.0, `seqeval` 1.2.2, `py_vncorenlp` 0.1.4, `underthesea` 9.5.0; thêm `scikit-learn`, `torch`, `streamlit`. `transformers` đã sang **major version 5**: code mẫu cũ cho PhoBERT (thường viết cho v4) có thể cần sửa. Chốt phiên bản ngay khi môi trường chạy được.
-- `py_vncorenlp` cần Java (JDK) trên máy nhóm.
-- Mỗi lần chạy lưu config + commit hash + kết quả vào `reports/results/`.
+- **Phiên bản đã chốt** (kiểm tra chạy được trên GPU ngày 2026-11-03):
+
+| Thành phần | Phiên bản | Ghi chú |
+|---|---|---|
+| Python | **3.10** | Python của image `pytorch/pytorch:latest` trên EzyCloudX. Laptop cũng dùng 3.10 để kết quả và demo khớp |
+| `torch` | **2.14.1+cu126** | Cài từ `https://download.pytorch.org/whl/cu126`; không ghi trong `requirements.txt` |
+| `transformers` | **5.20.2** | Bản mới nhất còn hỗ trợ Python 3.10 (từ 5.21.0 yêu cầu Python ≥ 3.11). Thay cho 5.22.1 ở v2.3 |
+| Driver GPU | 610.43.02 | Hỗ trợ CUDA tới 13.3 |
+
+- Các gói còn lại (`sklearn-crfsuite` 0.5.0, `seqeval` 1.2.2, `py_vncorenlp` 0.1.4, `underthesea` 9.5.0, `scikit-learn`, `streamlit`) chốt phiên bản trong `requirements.txt` khi dựng repo, và kiểm tra cài được trên Python 3.10. `transformers` v5 khác API v4: đọc tài liệu v5 thay vì chép code mẫu cũ.
+- `py_vncorenlp` cần Java (JDK), chỉ trên laptop (mục 5.3).
+- Mỗi lần chạy lưu config + commit hash + kết quả vào `reports/results/`. `setup_gpu.sh` ghi tên GPU, driver và phiên bản thư viện vào `reports/env.txt` cho phần Experiments của báo cáo.
 - Unit test bắt buộc [MUST]:
   - `to_bio` round-trip: BIO → span khớp span gốc trên toàn bộ train/dev/test (trừ các trường hợp đã log ở P3).
   - Tách token cắt đúng tại điểm cưỡng bức và tách đúng chữ dính.
   - `span_metrics`: các ca nhỏ tính tay cho exact, partial, ghép 1–1, micro/macro.
-- Checkpoint huấn luyện trên vast.ai, chép về Mac (chỉ bản tốt nhất mỗi seed), không đưa vào bản nộp (quá nặng). README ghi cách tái huấn luyện và cách chạy demo.
+- Checkpoint **không đưa vào bản nộp** (quá nặng). Sau mỗi lần train, tải checkpoint tốt nhất của mỗi bước về laptop (dùng cho demo). README ghi cách tái huấn luyện và cách chạy demo.
+
+### 8.1 Hạ tầng GPU (EzyCloudX)
+
+| Mục | Giá trị |
+|---|---|
+| Nhà cung cấp | EzyCloudX (GPU cloud Việt Nam), loại **Docker GPU** |
+| Cấu hình | 1× **RTX 3080 10 GB**, Xeon Gold 6152, 22 nhân, RAM 28 GB, khu vực `na-ca` |
+| Template / ổ đĩa / port | `pytorch/pytorch:latest` (Ubuntu 22.04, Python 3.10); 100 GB; port 22 (SSH), 8888 (Jupyter) |
+| Giá | 6.500 đ/giờ GPU + 200 đ/giờ lưu trữ = **6.700 đ/giờ** |
+| Cách tính tiền | **Chu kỳ 1 giờ, trả trước**; xoá container giữa chu kỳ không được hoàn (đã xác nhận 2026-11-03: dùng 23 phút, bị trừ 6.700 đ) |
+| Ước tính tổng | ~5–8 chu kỳ ≈ **35.000–55.000 đ** |
+| Lý do chọn | Vast.ai từ chối thẻ thanh toán; EzyCloudX nhận chuyển khoản. RTX 3080 rẻ hơn 3090 (11.000 đ/giờ) khoảng 40%, 10 GB đủ cho PhoBERT-base với fp16 + dynamic padding |
+
+Quy trình mỗi lần thuê:
+1. Debug script trên laptop trước (`--limit`, 1 epoch).
+2. Tạo container → SSH → `bash scripts/setup_gpu.sh && source /root/venv/bin/activate`. Script tạo **venv riêng** (tách khỏi conda cũ của image), nâng pip, cài torch cu126, cài `requirements.txt`, cài tmux, kiểm tra PhoBERT trên CUDA, ghi `reports/env.txt`.
+3. Đưa dữ liệu đã tiền xử lý (đã tách từ P4 trên laptop) lên bằng `scp`; code bằng `git clone` repo private.
+4. Chạy train trong **tmux**, gom nhiều việc (3 seed) vào một lần thuê để tận dụng trọn chu kỳ.
+5. Tải `reports/results/`, `logs/`, `reports/env.txt` và checkpoint tốt nhất về laptop, kiểm tra, rồi **xoá container** trước khi sang chu kỳ mới.
+
+Lý do dùng venv riêng: môi trường gốc của image quá cũ (torch 2.2.1, pip 23, `brotli`/`zstandard` cũ, torchvision lệch phiên bản) và gây 3 lỗi liên tiếp khi nâng cấp tại chỗ (ngày 2026-11-03).
 
 ---
 
@@ -506,7 +538,7 @@ Dàn ý (đúng 8 mục của đề), kèm độ dài gợi ý:
 2. **Related Work** (~0,3 trang): ABSA và span detection; bài gốc UIT-ViSD4SA; CRF cho sequence labeling; PhoBERT. Chỉ trích dẫn tài liệu nhóm đã đọc.
 3. **Dataset Description** (~1 trang): nguồn, license, kích thước, phân bố, một ví dụ, kiểm định chất lượng (rút gọn mục 3.5).
 4. **Methodology** (~1,5 trang): định nghĩa bài toán, hình pipeline, bảng 4 kỹ thuật tiền xử lý **kèm lý do**, 3 biểu diễn, 2 hệ thống.
-5. **Experiments** (~0,5 trang): thiết lập, siêu tham số, seed, phần cứng, chỉ số.
+5. **Experiments** (~0,5 trang): thiết lập, siêu tham số, seed, phần cứng (RTX 3080 10 GB; phiên bản từ `reports/env.txt`), chỉ số.
 6. **Results** (~1,5 trang): bảng E1 (kèm dòng bài gốc), bảng E2 + confusion matrix, bảng E7, ablation E5, F1 theo khía cạnh.
 7. **Error Analysis** (~1 trang): bảng loại lỗi SYS-ML vs SYS-DL, ví dụ thật, nguyên nhân.
 8. **Conclusion** (~0,3 trang): kết quả chính, hạn chế (miền điện thoại, dataset 2021, câu dính liền, nhãn thưa, không chuẩn hoá teencode), hướng phát triển.
@@ -525,7 +557,7 @@ Phụ lục tuỳ chọn: hướng dẫn chạy code, ảnh màn hình demo.
 | Yêu cầu | File |
 |---|---|
 | Data preprocessing | `scripts/01_validate.py`, `02_to_bio.py`, `03_preprocess.py`, `src/data/` |
-| Model training | `scripts/04_train_stage1.py`, `05_train_stage2.py`, `src/models/` |
+| Model training | `scripts/04_train_stage1.py`, `05_train_stage2.py`, `src/models/`, `scripts/setup_gpu.sh` |
 | Evaluation scripts | `scripts/06_evaluate.py`, `07_error_sample.py`, `src/eval/` |
 
 ### 9.3 Web demo (mục 5.4 của đề): `app/streamlit_app.py`, chạy local (mục 5.7) [MUST].
@@ -536,16 +568,16 @@ Phụ lục tuỳ chọn: hướng dẫn chạy code, ảnh màn hình demo.
 
 | Ngày | Ngày tháng | Việc | Đầu ra kiểm tra được | Ưu tiên |
 |---|---|---|---|---|
-| 1 | T2 02/11 | Kiểm tra dữ liệu, thống kê, viết spec, chốt Q1–Q9 | ✅ Đã xong | MUST |
-| 2 | T3 03/11 | Cài môi trường (Java, `py_vncorenlp`, `transformers`, `streamlit`; chốt `requirements.txt`); `validate.py`, `tokenize.py`, `to_bio.py` + unit test | Test pass; `data_validation.json` | MUST |
+| 1 | T2 02/11 | Kiểm tra dữ liệu, thống kê, viết spec, chốt Q1–Q9; **thuê thử GPU EzyCloudX, chốt môi trường** | ✅ Đã xong (PhoBERT chạy trên RTX 3080; `setup_gpu.sh`) | MUST |
+| 2 | T3 03/11 | Cài môi trường **laptop** (Python 3.10, Java, `py_vncorenlp`, `transformers` 5.20.2, `streamlit`; chốt `requirements.txt`); `validate.py`, `tokenize.py`, `to_bio.py` + unit test | Test pass; `data_validation.json` | MUST |
 | 3 | T4 04/11 | P1 + P4 (tách từ có tôn trọng biên span) + test; `span_metrics.py` + test | Dữ liệu đã xử lý; test metrics pass | MUST |
 | 4 | T5 05/11 | SYS-ML bước 1: CRF, chọn c1/c2 trên dev | Kết quả dev E1 (CRF) | MUST |
 | 5 | T6 06/11 | SYS-ML bước 2: majority + LR (E6 kèm theo); `predict.py` cho SYS-ML; E7 cho SYS-ML | Kết quả dev E2, E7 (ML). **Mốc an toàn** | MUST |
-| 6 | T7 07/11 | Bản đầu web demo với SYS-ML (khung giao diện, tô màu span) | App chạy local với SYS-ML | MUST |
-| 7–8 | CN 08/11 – T2 09/11 | SYS-DL bước 1: PhoBERT, 3 seed | Kết quả dev E1 đầy đủ | MUST |
-| 9 | T3 10/11 | SYS-DL bước 2: PhoBERT, 3 seed; `predict.py` cho SYS-DL; E7 cho SYS-DL | E2, E7 đầy đủ | MUST |
-| 10 | T4 11/11 | Ablation E5 (a)(b); gắn SYS-DL vào web demo, hiển thị hai hệ thống cạnh nhau | Bảng ablation; demo hoàn chỉnh | MUST / SHOULD |
-| 11 | T5 12/11 | Chốt cấu hình, **chạy test một lần**; error analysis trên dev; xuất bảng/hình LaTeX; ảnh màn hình demo | Bảng test; `dev_errors_*.csv`; `reports/tables/*.tex` | MUST |
+| 6 | T7 07/11 | Bản đầu web demo với SYS-ML (khung giao diện, tô màu span); **viết script PhoBERT và chạy thử trên CPU laptop** (`--limit`, 1 epoch) | App chạy local với SYS-ML; script PhoBERT chạy được | MUST |
+| 7–8 | CN 08/11 – T2 09/11 | **Thuê GPU**: SYS-DL bước 1, PhoBERT, 3 seed | Kết quả dev E1 đầy đủ; checkpoint tải về laptop | MUST |
+| 9 | T3 10/11 | **Thuê GPU**: SYS-DL bước 2, PhoBERT, 3 seed; `predict.py` cho SYS-DL; E7 cho SYS-DL | E2, E7 đầy đủ | MUST |
+| 10 | T4 11/11 | Ablation E5 (a)(b) (CRF, laptop); gắn SYS-DL vào web demo, hiển thị hai hệ thống cạnh nhau | Bảng ablation; demo hoàn chỉnh | MUST / SHOULD |
+| 11 | T5 12/11 | Chốt cấu hình, **chạy test một lần** (PhoBERT trên GPU nếu CPU laptop quá chậm); error analysis trên dev; xuất bảng/hình LaTeX; ảnh màn hình demo | Bảng test; `dev_errors_*.csv`; `reports/tables/*.tex` | MUST |
 | 12 | T6 13/11 | Khung LaTeX; viết mục 1–4 | Bản nháp mục 1–4 | MUST |
 | 13 | T7 14/11 | Viết mục 5–8 + phụ lục; README. **Hạn nội bộ** | Bản nháp đầy đủ | MUST |
 | 14 | CN 15/11 | Rà soát số liệu khớp `reports/`, đóng gói code + PDF, **nộp lên Drive** | Bản nộp | MUST |
@@ -558,11 +590,14 @@ Mốc an toàn: **cuối ngày 5 (06/11) phải có SYS-ML chạy end-to-end tr�
 
 | Rủi ro | Khả năng | Ảnh hưởng | Giảm thiểu |
 |---|---|---|---|
-| GPU thuê bị gián đoạn hoặc tốn chi phí | Thấp | Trung bình | Chọn on-demand (không interruptible); chạy trong `tmux`; smoke test ngay ngày 2; huỷ instance khi xong |
 | Không kịp deadline 15/11 | Trung bình | Cao | Phạm vi đã thu gọn ở v2.2; mốc an toàn 06/11; hạn nội bộ 14/11 |
-| Cài môi trường mất thời gian (Java cho VnCoreNLP, `transformers` v5 khác API cũ) | Trung bình | Trung bình | Làm ngay ngày 2; dự phòng `underthesea`; đọc tài liệu v5 thay vì chép code mẫu cũ |
+| Cài môi trường mất thời gian (Java cho VnCoreNLP trên laptop, `transformers` v5 khác API cũ) | Trung bình | Trung bình | Môi trường GPU đã chốt và có `setup_gpu.sh`; môi trường laptop làm ngày 2; dự phòng `underthesea`; đọc tài liệu v5 |
+| **OOM trên RTX 3080 10 GB** | Thấp–TB | Trung bình | fp16 + dynamic padding; batch 8 × accumulation 2; theo dõi `nvidia-smi` khi chạy thử; phương án cuối: thuê RTX 3090 24 GB (11.000 đ/giờ), code không đổi |
+| **Image GPU cũ gây xung đột thư viện** | Đã xảy ra | Thấp | Luôn dùng venv riêng qua `setup_gpu.sh`, không cài vào conda gốc của image |
+| **Mất kết quả khi xoá container** | Trung bình | Cao | Tải `reports/`, `logs/`, checkpoint về laptop và kiểm tra trước khi xoá |
+| **Chi phí GPU vượt dự kiến** (tính theo chu kỳ 1 giờ trả trước; quên xoá container) | Trung bình | Thấp | Debug trên laptop trước; gom việc vào một lần thuê; đặt báo thức theo chu kỳ; xoá container khi xong |
 | Căn nhãn từ/subword cho PhoBERT sai | Trung bình | Cao | Unit test round-trip trên mẫu nhỏ trước khi train; in 20 câu căn chỉnh để kiểm tra mắt |
-| Web demo chậm hoặc nặng khi tải PhoBERT + VnCoreNLP | Thấp–TB | Thấp | `st.cache_resource`; tải model một lần; SYS-ML làm mặc định nếu cần |
+| Web demo chậm hoặc nặng khi tải PhoBERT + VnCoreNLP trên CPU laptop | Thấp–TB | Thấp | `st.cache_resource`; tải model một lần; SYS-ML làm mặc định nếu cần |
 | F1 exact thấp (~60%) bị đánh giá kém | Thấp | Trung bình | Đặt cạnh bài gốc (Aspect: micro 65,89 / macro 62,76); báo cáo kèm partial F1 |
 | Nhãn hiếm (STORAGE, NEUTRAL) làm kết quả nhiễu | Cao | Thấp–TB | Macro vs micro; class weight (E6); bài gốc cũng chỉ đạt STORAGE F1 45,90 |
 | So sánh macro với bài gốc không chuẩn | Trung bình | Thấp | Dùng micro-F1 làm so sánh chính; ghi rõ định nghĩa macro |
@@ -579,13 +614,17 @@ Mốc an toàn: **cuối ngày 5 (06/11) phải có SYS-ML chạy end-to-end tr�
 | Q2 | Số thành viên? | **2 người**; không chia việc; phụ lục ghi cả hai 100% | Đã chốt |
 | Q3 | Thuyết trình? Định dạng, ngôn ngữ báo cáo? | **Không thuyết trình.** Báo cáo **LaTeX, tiếng Anh, ngắn gọn** | Đã chốt |
 | Q4 | Thiếu mục 5.3 trong đề? | **Lỗi đánh máy** | Đã chốt |
-| Q5 | GPU? | **Thuê vast.ai, 1× RTX 4090**; máy local là MacBook Air M2 16 GB (chỉ dùng MPS để debug và chạy demo) | Đã chốt (sửa 2026-11-02) |
+| Q5 | GPU? | **Thuê GPU cloud EzyCloudX**: Docker RTX 3080 10 GB, 6.700 đ/giờ, chỉ thuê các ngày train PhoBERT. CRF, LR, tiền xử lý và demo chạy trên laptop. Chi tiết mục 8.1 (cập nhật 2026-11-03, thay cho "có GPU riêng") | Đã chốt |
 | Q6 | 62,76% của bài gốc tính thế nào? | Macro-F1 thiết lập **chỉ khía cạnh**, khớp span **tuyệt đối**, cấp âm tiết. So với exact span F1 bước 1. Chi tiết mục 4.3 | Đã chốt |
 | Q7 | Công cụ tách từ? | **VnCoreNLP RDRSegmenter**; dự phòng `underthesea` | Đã chốt |
 | Q8 | Gộp STORAGE? | **Không gộp** | Đã chốt |
 | Q9 | Web demo chạy local hay cần link công khai? | **Chỉ chạy local**, không cần link công khai | Đã chốt |
 
-Câu hỏi mới: (chưa có)
+Câu hỏi mới:
+
+| # | Câu hỏi | Trạng thái |
+|---|---|---|
+| Q10 | Container EzyCloudX ở trạng thái **dừng** có bị trừ tiền theo chu kỳ không, và dữ liệu có còn giữ không? (Quyết định dừng hay xoá giữa các ngày 08–10/11) | Mở; hỏi hỗ trợ EzyCloudX |
 
 ---
 
@@ -598,10 +637,13 @@ Câu hỏi mới: (chưa có)
 | 2026-11-02 | Gán BIO trên văn bản thô, chuẩn hoá NFC sau | Offset tính trên văn bản thô (Q-4) |
 | 2026-11-02 | Không đưa dữ liệu vào bản nộp; tải bằng script + checksum | Repo không có license |
 | 2026-11-02 | Chỉ số chính: exact span F1 (so với bài gốc) + partial F1; macro-F1 bước 2; triple F1 | Exact để so sánh với bài gốc; partial vì span dài; dữ liệu mất cân bằng |
-| 2026-11-02 | Deadline 15/11; 2 thành viên; không thuyết trình; báo cáo LaTeX tiếng Anh ngắn gọn; có GPU riêng | Trả lời của sinh viên (Q1–Q5) |
+| 2026-11-02 | Deadline 15/11; 2 thành viên; không thuyết trình; báo cáo LaTeX tiếng Anh ngắn gọn | Trả lời của sinh viên (Q1–Q4) |
 | 2026-11-02 | Tách từ bằng VnCoreNLP RDRSegmenter; giữ 10 khía cạnh; gán nhãn bước 1 ở cấp âm tiết | Q7, Q8; so sánh trực tiếp với bài gốc |
 | 2026-11-02 | **Thu gọn phạm vi (v2.2):** 4 kỹ thuật tiền xử lý (P1–P4), bỏ chuẩn hoá teencode và kỹ thuật chữ thường riêng; 3 biểu diễn, bỏ fastText; bỏ SVM và BiLSTM-CRF | Đề chỉ yêu cầu ≥3 tiền xử lý, ≥2 biểu diễn, ≥2 mô hình; giữ những gì pipeline thực sự cần |
 | 2026-11-02 | Trình bày kết quả theo **2 hệ thống**: SYS-ML (CRF → LR) vs SYS-DL (PhoBERT → PhoBERT) | Mỗi bước cần một mô hình; so sánh ML vs DL đáp ứng "≥2 mô hình" và "so sánh mô hình" |
 | 2026-11-02 | **Web demo Streamlit là bắt buộc**, chạy local trên trình duyệt, không dùng Colab, không cần link công khai | Quyết định của nhóm (Q9) |
 | 2026-11-02 | Bỏ bằng chứng làm việc nhóm; bảng phân công ghi cả hai 100% với công việc chung | Quyết định của nhóm |
-| 2026-11-02 | Huấn luyện PhoBERT trên vast.ai RTX 4090; mọi phần khác chạy trên MacBook Air M2 16 GB | Nhóm không có GPU riêng; Mac đủ cho tiền xử lý, ML và demo |
+| 2026-11-03 | **Hạ tầng GPU: EzyCloudX Docker RTX 3080 10 GB** (thay cho GPU riêng); chỉ thuê ngày train PhoBERT | Vast.ai từ chối thẻ; EzyCloudX nhận chuyển khoản; 3080 rẻ hơn 3090 khoảng 40% và đủ VRAM cho PhoBERT-base với fp16 + dynamic padding (Q5) |
+| 2026-11-03 | **Chốt phiên bản:** Python 3.10, torch 2.14.1+cu126, transformers 5.20.2 (thay 5.22.1); laptop dùng cùng phiên bản | Image GPU dùng Python 3.10; transformers ≥ 5.21 yêu cầu Python ≥ 3.11; đã chạy thử PhoBERT trên GPU thành công |
+| 2026-11-03 | Môi trường GPU dựng bằng **venv riêng** qua `scripts/setup_gpu.sh`; `requirements.txt` không ghi torch | Môi trường gốc của image gây 3 lỗi liên tiếp (torch cũ, brotli/zstandard cũ, torchvision lệch) |
+| 2026-11-03 | Tách từ P4 chạy trên laptop, tải kết quả lên GPU; demo chạy PhoBERT trên CPU laptop | Máy GPU không cần Java; demo chỉ chạy local |

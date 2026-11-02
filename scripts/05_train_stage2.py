@@ -7,6 +7,7 @@ def main() -> None:
     parser.add_argument("--model", choices=["majority", "lr", "phobert"], required=True)
     parser.add_argument("--config", required=True)
     parser.add_argument("--seed", type=int, default=42)
+    parser.add_argument("--limit", type=int, default=None, help="use only the first N training comments (debug runs)")
     args = parser.parse_args()
     raise NotImplementedError
 

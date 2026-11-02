@@ -9,71 +9,97 @@ This follows the §10 schedule in [project-spec.md](project-spec.md). Each phase
 
 ---
 
-## Phase 1: Environment and data foundation (Tue 03/11)
-**Goal:** both machines working (Mac and a rented vast.ai GPU), plus validated data turned into BIO tags with a round-trip check.
+## Phase 1: Environment and data foundation (Mon 02/11 – Tue 03/11)
+**Goal:** the laptop and the rented GPU both run the versions fixed in spec §8, plus validated data turned into BIO tags with a round-trip check.
+
+**Status:**
+- GPU environment smoke-tested on 02/11 (PhoBERT ran on the RTX 3080; spec §10).
+- Laptop environment and the data foundation are due 03/11.
 
 ### Where each part runs
-| Work | Mac (MacBook Air M2, 8 cores, **16 GB RAM**, 512 GB SSD) | vast.ai (1× RTX 4090, 24 GB VRAM) |
+| Work | Laptop (MacBook Air M2, 16 GB RAM, 512 GB SSD) | EzyCloudX (1× RTX 3080 10 GB, rented by the hour) |
 |---|---|---|
 | Data pipeline `01`–`03`, including VnCoreNLP segmentation | ✅ | – |
 | CRF, LR, majority baseline, evaluation, tests | ✅ | – |
-| PhoBERT data/alignment code, debugging on a 200-sentence subset | ✅ (MPS or CPU) | – |
-| PhoBERT training (2 stages × 3 seeds) and DL dev/test predictions | ❌ too slow | ✅ |
-| Streamlit demo, including PhoBERT inference | ✅ (MPS or CPU) | – |
+| Debugging the PhoBERT scripts (`--limit`, 1 epoch) | ✅ CPU | – |
+| PhoBERT training (2 stages × 3 seeds) | – | ✅ |
+| PhoBERT dev/test predictions | CPU, if fast enough | ✅ otherwise |
+| Streamlit demo, including PhoBERT inference | ✅ CPU | – |
 
-- **The GPU box never needs Java.** `03_preprocess.py` runs on the Mac and stores two segmentations: the training one (cut at gold span boundaries) and the inference-mode one for dev/test (no cuts). Upload that file to the box.
-- **Rent GPU time only for training.** Everything else is CPU-cheap on the Mac.
-- Every number in the report comes from runs on the 4090 (DL) or the Mac CPU (ML). MPS is only for debugging and the demo.
+- **The GPU box never needs Java.** `03_preprocess.py` runs on the laptop and stores two segmentations: the training one (cut at gold span boundaries) and the inference-mode one for dev/test (no cuts). Upload that file with `scp`.
+- **Billing is in prepaid 1-hour cycles** (spec §8.1), so debug on the laptop first and fill each rented hour with queued jobs (for example 3 seeds back to back).
+- All PhoBERT numbers come from the same GPU type (RTX 3080), so mean ± std is comparable (spec §6).
 
-### 1a. Mac setup
-Already installed: Homebrew Python 3.12.11, and Temurin JDK 21 and 23 (both arm64).
+### Fixed versions (spec §8)
+| Package | Version | Notes |
+|---|---|---|
+| Python | 3.10 | on both machines (the GPU image's Python) |
+| `torch` | 2.14.1 | GPU: `+cu126` from `download.pytorch.org/whl/cu126`; laptop: the PyPI wheel. **Not in `requirements.txt`** |
+| `transformers` | 5.20.2 | the newest version that supports Python 3.10 |
+| Everything else | in `requirements.txt` | the newest release that supports Python 3.10 (checked on PyPI 03/11) |
 
-1. **Python 3.12 venv.** The system default is 3.13; use 3.12 on both machines so they run the same version (`transformers` 5 needs ≥3.11).
+Packages that had to go back to older versions for Python 3.10:
+
+| Package | Pinned for 3.10 | Newest overall |
+|---|---|---|
+| scikit-learn | 1.7.2 | 1.9.1 |
+| numpy | 2.2.6 | 2.5.4 |
+| pandas | 2.3.3 | 3.1.0 |
+| pyjnius | 1.7.0 | 1.9.0 |
+| streamlit | 1.65.0 | 1.66.1 |
+| matplotlib | 3.10.9 | 3.11.2 |
+
+### 1a. Laptop setup
+Already installed: Temurin JDK 21 and 23 (both arm64); Homebrew Python 3.10.
+
+1. **Python 3.10 venv:**
    ```bash
-   /opt/homebrew/bin/python3.12 -m venv .venv
-   source .venv/bin/activate
-   pip install -U pip && pip install -r requirements.txt
+   /opt/homebrew/bin/python3.10 -m venv .venv && source .venv/bin/activate
+   pip install -U pip
+   pip install torch==2.14.1
+   pip install -r requirements.txt
    ```
-   The PyPI `torch` wheel for macOS already includes MPS support.
-2. **Java.** Pin JDK 21 (LTS) instead of the default 23: add `export JAVA_HOME=$(/usr/libexec/java_home -v 21)` to `~/.zshrc`. `pyjnius` (used by `py_vncorenlp`) finds the JVM through `JAVA_HOME`.
-3. **`scripts/setup_vncorenlp.py`.** Calls `py_vncorenlp.download_model(save_dir=<absolute path>/vncorenlp)`, then loads `VnCoreNLP(annotators=["wseg"], max_heap_size="-Xmx2g")`.
-   - ⚠️ `py_vncorenlp` changes the working directory to `save_dir` when it loads. Wrap it in `src/data/segment.py` and restore `cwd` afterwards.
-   - ⚠️ The JVM can start only once per process, so create one segmenter instance and reuse it.
+   ⚠️ **SciPy on Apple Silicon:** SciPy 1.15.3 is the newest release for Python 3.10. On recent macOS, its `macosx_14_0_arm64` wheel fails to load (`_spropack`, "`__thread_bss` ... zero-fill section"), which breaks scikit-learn. `requirements.txt` therefore pins the `macosx_12_0_arm64` wheel (OpenBLAS build) for macOS arm64 only; Linux uses the normal `scipy==1.15.3`.
+
+   Checked 03/11: `check_env.py` passes on CPU (fp32 training step at 16 × 256: 5.04 s), and VnCoreNLP works. That is fine for `--limit` debug runs, too slow for full training.
+2. **Java:** nothing to do. `src/data/segment.py` sets `JAVA_HOME` to JDK 21 on macOS when it is unset.
+3. **VnCoreNLP:** `python scripts/setup_vncorenlp.py` downloads only the jar and the word-segmenter files (28 MB, git-ignored), then segments a test sentence.
+   - ⚠️ `py_vncorenlp` changes the working directory when it loads, so the wrapper restores it.
+   - ⚠️ The JVM can start only once per process, so the wrapper keeps one instance.
 4. **`src/utils.py`:**
-   - `get_device()` picks `cuda` → `mps` → `cpu`; set `PYTORCH_ENABLE_MPS_FALLBACK=1` for ops MPS lacks
-   - `set_seed()` and `save_run()`, as described in the rules above
-5. **`scripts/check_env.py`.** Runs on both machines and prints:
-   - Python, `torch` and `transformers` versions, plus the chosen device and GPU name and whether bf16 is supported
-   - whether the `vinai/phobert-base-v2` tokenizer is fast or slow (this decides the Phase 6 alignment method)
-   - the time for one forward and backward pass of `AutoModelForTokenClassification` (21 labels) on a dummy batch of 16 × 256 tokens
-   - a VnCoreNLP segmentation of one sentence, if Java is available
-6. **16 GB RAM budget.** The VnCoreNLP JVM takes ≤2 GB and each PhoBERT model about 0.6 GB in fp32 (about 1.2 GB for SYS-DL's two models), so the demo fits easily. For the CRF grid search, run configs one at a time (or `n_jobs` ≤ 4) and close heavy apps.
+   - `get_device()` returns `cuda` if available, otherwise `cpu`. The spec runs laptop PhoBERT on CPU. Pass `allow_mps=True` only for a quick local experiment; MPS results never go in the report.
+   - `set_seed()` and `save_run()`, as described in the rules above.
+5. **`scripts/check_env.py`** (laptop and GPU). It prints:
+   - Python, `torch` and `transformers` versions; the device and GPU name
+   - whether the `vinai/phobert-base` tokenizer is fast or slow (it is slow, so Phase 6 aligns word by word)
+   - one fp16 training step at the worst-case shape of 16 × 256, plus peak VRAM on CUDA; this predicts whether batch 16 fits in 10 GB
+   - a VnCoreNLP test, if it is installed
 
-### 1b. vast.ai setup: a ~30-minute smoke test now, real training from Phase 6
-Doing this today catches CUDA, image and `transformers` 5 problems before day 7.
+   On the laptop, `--skip-phobert` makes it a quick check.
+6. **16 GB RAM budget.** The VnCoreNLP JVM takes ≤2 GB and each PhoBERT model about 0.6 GB in fp32 (about 1.2 GB for SYS-DL), so the demo fits easily. For the CRF grid search, run configs one at a time (or `n_jobs` ≤ 4) and close heavy apps.
 
-1. **Account and key.** Add a small credit. Create a dedicated key so you can revoke it later: `ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519_vast`, and add the `.pub` file under Account → SSH Keys.
-2. **Choosing an offer:**
-   - 1× RTX 4090
-   - **on-demand**, not interruptible (an interruptible instance can be stopped mid-training)
-   - host reliability ≥ 99%, a recent CUDA driver (check `nvidia-smi` once connected)
-   - **disk ≈ 50 GB**, since it is fixed when the instance is created
-   - a PyTorch template image
-3. **Moving code and data. Don't put GitHub credentials on a rented machine;** push from the Mac with rsync instead:
-   ```bash
-   rsync -az --exclude .venv --exclude checkpoints --exclude vncorenlp -e "ssh -p <PORT> -i ~/.ssh/id_ed25519_vast" ./ root@<HOST>:/workspace/visd4sa-span/
-   ```
-   `data/processed/` goes along with that command. If you need the raw data on the box, run `bash scripts/00_download_data.sh` there; the dataset repo is public.
-4. **On the box:**
-   - Use the image's Python if it is ≥3.11; otherwise install 3.12.
-   - `pip install -r requirements.txt` (the Linux `torch` wheel on PyPI ships its own CUDA libraries).
-   - `python scripts/check_env.py` must report `cuda`, the RTX 4090 and bf16 support.
-5. **Working habits:**
-   - Run training inside `tmux` so a dropped SSH connection doesn't kill it, and log to a file.
-   - Copy back only the best checkpoint per seed (safetensors, about 0.5 GB each, about 3 GB total) and `reports/results/*.json`, using rsync in the other direction.
-   - **Destroy the instance** when finished; a stopped instance still bills for its disk.
+### 1b. EzyCloudX GPU setup (spec §8.1)
+1. **`scripts/setup_gpu.sh`** (in the repo). Run it on every new container: `bash scripts/setup_gpu.sh && source /root/venv/bin/activate`. It:
+   - creates `/root/venv` from the image's Python 3.10, keeping it apart from the image's old conda environment (torch 2.2.1, pip 23, old brotli/zstandard, mismatched torchvision)
+   - upgrades pip, installs `torch==2.14.1` from the cu126 index, then `requirements.txt`
+   - installs `tmux`
+   - runs `check_env.py` (CUDA, PhoBERT, fp16 step, peak VRAM)
+   - writes `reports/env.txt` (GPU, driver, versions, commit)
+2. **Code: `git clone` the private repo** (spec §8.1).
+   - Don't put your main GitHub token on a rented machine. Create a **fine-grained personal access token** limited to `thuuytruuc/visd4sa-span`, read-only (Contents: Read), expiring 2026-11-16.
+   - Paste it when `git clone https://github.com/thuuytruuc/visd4sa-span.git` asks for a password. Without a credential helper, git doesn't save it.
+3. **Data:** `scp` `data/processed/` from the laptop. Raw data is only needed for evaluation; get it on the box with `bash scripts/00_download_data.sh`.
+4. **10 GB VRAM** (spec §5.5):
+   - always `fp16=True` with dynamic padding
+   - start at batch 16; if it runs out of memory, use batch 8 × `gradient_accumulation_steps=2`
+   - record the configuration you actually used in the report
+5. **Each rental:**
+   - run jobs in `tmux`, logging to `logs/`
+   - set a timer for the 1-hour cycle
+   - download `reports/results/`, `logs/`, `reports/env.txt` and the best checkpoint per stage, and **check them on the laptop before deleting the container**
+   - Q10 (are stopped containers billed, and is their data kept?) is still open; until EzyCloudX answers, delete the container between days
 
-### 1c. Data foundation (Mac)
+### 1c. Data foundation (laptop)
 1. **`src/data/validate.py`**
    - `load_jsonl`, a schema check (allowed labels = the 30 combined labels), sort spans by start (Q-5), clip `end` to `len(text)` (Q-2), drop spans that end up empty.
    - Counters Q-1 to Q-6, written to `reports/data_validation.json`. Cleaned data goes to `data/interim/{split}.jsonl`.
@@ -96,11 +122,11 @@ Doing this today catches CUDA, image and `transformers` 5 problems before day 7.
    - `test_to_bio.py`: hand-written cases, plus a round trip over all of train/dev/test that is skipped if `data/raw` is missing.
 
 **Done when:**
-- `check_env.py` passes on the Mac and on the vast.ai box
+- `check_env.py` passes on the laptop under Python 3.10
+- `setup_gpu.sh` is in the repo (rerun it on the next rental to produce `reports/env.txt` from this repo's version)
 - `pytest` passes
 - the round-trip match is ≈100%, with every mismatch logged
 - `data_validation.json` matches the spec §3.5 numbers
-- the working versions are pinned in `requirements.txt`
 
 ## Phase 2: P1, P4 and the metrics module (Wed 04/11)
 1. **`normalize.py` (P1):** NFC per token, applied after BIO tagging. Keep the raw offsets; NFC can change a token's length, but offsets always refer to the raw text.
@@ -157,7 +183,7 @@ Doing this today catches CUDA, image and `transformers` 5 problems before day 7.
 **Done when:** `streamlit run app/streamlit_app.py` works on localhost with SYS-ML.
 
 ## Phase 6: SYS-DL stage 1, PhoBERT token classification (Sun 08/11 – Mon 09/11)
-Write and debug the code on the Mac with a 200-sentence subset; run the full training on vast.ai (Phase 1b).
+Write and debug the code on the laptop CPU (`--limit 200`, 1 epoch); run the full training on EzyCloudX (Phase 1b).
 
 1. **Data** (`models/phobert_token.py`)
    - Input is the segmented words, joined with spaces and keeping the `_`.
@@ -166,23 +192,24 @@ Write and debug the code on the Mac with a 200-sentence subset; run the full tra
    - Use `max_length` 256 with truncation, and count truncated comments (Q-7).
 2. **Decoding:** word tag → syllable tags (`B-X` becomes B on the first syllable and I on the rest), then BIO repair, then char offsets.
 3. **Training**
-   - `AutoModelForTokenClassification` with 21 labels: lr 3e-5, 8 epochs, batch 16, warmup 10%, fp16/bf16.
+   - `AutoModelForTokenClassification` with 21 labels: `vinai/phobert-base`, lr 3e-5, 8 epochs, warmup 10%, `fp16=True`.
+   - Dynamic padding with `DataCollatorForTokenClassification`, never fixed padding to 256. Effective batch 16: batch 16, or batch 8 × `gradient_accumulation_steps=2` if the 3080 runs out of memory.
    - Select the checkpoint by **dev exact span F1 from your own metric** in inference mode: decode at the end of each epoch rather than using the Trainer's token-level metrics.
    - ⚠️ `transformers` v5 has changed some APIs, so check the Trainer and TrainingArguments arguments against the v5 docs instead of copying v4 tutorials.
 4. Run 3 seeds (42, 1234, 2026). Save the best checkpoint per seed.
-5. **Fallback if vast.ai fails:** on the Mac (MPS), one step at batch 16×256 took 1.57 s in Phase 1a, which is about 13 min per epoch at full padding (less with dynamic padding). A fanless MacBook Air also throttles under sustained load. That's too slow for 6 runs × 5–8 epochs, but enough to finish one seed per stage in an emergency.
+5. **If batch 8 × 2 still runs out of memory:** rent an RTX 3090 24 GB (11.000 đ/h); the code stays the same. Rerun all 3 seeds on the 3090, because the spec requires every PhoBERT run to use the same GPU type.
 6. **Parallel suggestion:** while one of you does Phases 3–5, the other can write and debug the PhoBERT data and alignment code from day 4 on a 200-sentence subset. That way days 7–8 are spent only on training.
 
 **Done when:** E1 dev results for PhoBERT (mean ± std over 3 seeds) sit next to the CRF and the paper's "Aspect" row.
 
 ## Phase 7: SYS-DL stage 2 and end-to-end (Tue 10/11)
-Train on vast.ai in the same rental as Phase 6 if you can, then destroy the instance once the checkpoints are copied back to the Mac.
+Train on EzyCloudX, queuing jobs to fill whole 1-hour cycles. Delete the container only after the checkpoints and results are copied back to the laptop and checked.
 
 1. **`models/phobert_seq.py`**
    - A pair input of aspect and the segmented span.
    - Suggestion: use Vietnamese aspect words PhoBERT knows (`pin`, `camera`, `thiết_kế`, `tính_năng`, `chung`, `hiệu_năng`, `giá`, `màn_hình`, `dịch_vụ phụ_kiện`, `bộ_nhớ`) rather than the English label names.
    - 3–5 epochs, 3 seeds, selected by dev macro-F1.
-2. **`predict(text, system="dl")`:** VnCoreNLP on the whole text → stage 1 → stage 2. Load VnCoreNLP once; it starts a JVM.
+2. **`predict(text, system="dl")`:** VnCoreNLP on the whole text → stage 1 → stage 2. Load VnCoreNLP once; it starts a JVM. On the GPU box there is no Java, so dev/test predictions read the inference-mode segmentation that `03_preprocess.py` precomputed on the laptop.
 3. **E7 for DL:** pair stage-1 seed *i* with stage-2 seed *i* to get 3 end-to-end runs, and report mean ± std.
 
 **Done when:** E2 and E7 are complete for both systems on dev.
@@ -196,7 +223,7 @@ Train on vast.ai in the same rental as Phase 6 if you can, then destroy the inst
 **Done when:** the ablation table is done and the demo shows both systems.
 
 ## Phase 9: Freeze, run test once, error analysis (Thu 12/11)
-1. **Freeze:** copy the chosen configs to `configs/final/`, commit, and `git tag final-configs`. Then run **test once** for both systems and all seeds.
+1. **Freeze:** copy the chosen configs to `configs/final/`, commit, and `git tag final-configs`. Then run **test once** for both systems and all seeds. Run PhoBERT on the laptop CPU, or on the GPU if the CPU is too slow.
 2. **`07_error_sample.py`**
    - List dev errors from the one-to-one matching:
      - unmatched gold → E-MISS

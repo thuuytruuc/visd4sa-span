@@ -1,20 +1,26 @@
-# Pinned 2026-11-02 after a clean install on macOS arm64, Python 3.12 (implementation plan, Phase 1a).
-# The same file installs on Linux x86_64: the PyPI torch wheel there ships its own CUDA libraries.
-torch==2.15.0
-transformers==5.22.1
+# Python 3.10 (spec §8). torch is NOT listed: install it per machine first.
+#   GPU (EzyCloudX):  pip install torch==2.14.1 --index-url https://download.pytorch.org/whl/cu126   (scripts/setup_gpu.sh)
+#   Laptop (CPU):     pip install torch==2.14.1
+# Pinned 2026-11-03 to the newest release of each package that supports Python 3.10.
+transformers==5.20.2
 accelerate==1.15.0
 safetensors==0.8.0
 sklearn-crfsuite==0.5.0
 python-crfsuite==0.9.12
-scikit-learn==1.9.1
+scikit-learn==1.7.2
+# scipy 1.15.3 (newest for Python 3.10): on Apple Silicon pip picks the macosx_14_0 wheel, whose
+# _spropack module fails to load on recent macOS ("__thread_bss ... zero-fill section"). The
+# macosx_12_0 wheel (OpenBLAS build) works, so pin that file there.
+scipy==1.15.3 ; sys_platform != "darwin" or platform_machine != "arm64"
+scipy @ https://files.pythonhosted.org/packages/a0/6e/0c3bf90fae0e910c274db43304ebe25a6b391327f3f10b5dcc638c090795/scipy-1.15.3-cp310-cp310-macosx_12_0_arm64.whl ; sys_platform == "darwin" and platform_machine == "arm64"
 seqeval==1.2.2
-py_vncorenlp==0.1.4   # needs a Java JDK (21 recommended)
-pyjnius==1.9.0
+py_vncorenlp==0.1.4   # laptop only at runtime (needs a Java JDK, 21 recommended)
+pyjnius==1.7.0
 underthesea==9.5.0    # fallback word segmenter (P4)
-streamlit==1.66.1
-numpy==2.5.4
-pandas==3.1.0
+streamlit==1.65.0
+numpy==2.2.6
+pandas==2.3.3
 PyYAML==6.0.3
 regex==2026.9.29
-matplotlib==3.11.2
+matplotlib==3.10.9
 pytest==9.2.0

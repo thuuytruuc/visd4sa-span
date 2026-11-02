@@ -11,6 +11,9 @@ checkpoints/
 *.joblib
 *.pkl
 
+# Training logs (downloaded from the GPU box; not committed)
+logs/
+
 # VnCoreNLP models downloaded by py_vncorenlp
 vncorenlp/
 

@@ -12,13 +12,13 @@ ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "reports" / "results"
 
 
-def get_device() -> str:
-    """Pick cuda, then mps, then cpu. MPS is for debugging and the demo only."""
+def get_device(allow_mps: bool = False) -> str:
+    """Pick cuda, else cpu. The laptop runs PhoBERT on CPU (spec §5.7); MPS is opt-in, never for reported numbers."""
     import torch
 
     if torch.cuda.is_available():
         return "cuda"
-    if torch.backends.mps.is_available():
+    if allow_mps and torch.backends.mps.is_available():
         os.environ.setdefault("PYTORCH_ENABLE_MPS_FALLBACK", "1")
         return "mps"
     return "cpu"
