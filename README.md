@@ -13,12 +13,15 @@ Given a review, the system outputs opinion spans `[start, end)` labelled `ASPECT
 
 ## Setup
 
+Python 3.12 and a Java JDK (21 recommended, for `py_vncorenlp`):
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
+export JAVA_HOME=$(/usr/libexec/java_home -v 21)   # macOS
 ```
 
-`py_vncorenlp` needs a Java JDK.
+Preprocessing, the ML system and the demo run on a laptop (tested target: MacBook Air M2, 16 GB). PhoBERT training runs on a rented GPU (1× RTX 4090 on vast.ai); see Phase 1b of the [implementation plan](docs/implementation-plan.md).
 
 ## Data
 

@@ -4,11 +4,12 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản spec | v2.3 (2026-11-02: web demo chỉ chạy local; đóng Q9) |
+| Phiên bản spec | v2.4 (2026-11-02: máy local MacBook Air M2 16 GB; huấn luyện PhoBERT trên GPU thuê vast.ai RTX 4090) |
 | Căn cứ | Đề bài *Course Project: Natural Language Processing*, HK1 2026–2027, Khoa KH&KT Máy tính, ĐH Bách Khoa TP.HCM, GVHD TS. Trương Vĩnh Lân, **v1.1** (file `mlAssignments_v1.1_english.pdf`) |
 | Hướng trong đề | 3.2 Information Extraction (gán nhãn chuỗi) + 3.1 Text Classification (phân loại cảm xúc) |
 | Thời lượng | 2026-11-02 → **2026-11-15 (deadline)**, 14 ngày |
-| Nhóm | 2 thành viên; không thuyết trình; có GPU riêng |
+| Nhóm | 2 thành viên; không thuyết trình |
+| Phần cứng | Local: MacBook Air M2, 16 GB RAM, 512 GB SSD. GPU: thuê vast.ai, 1× RTX 4090 (24 GB) |
 | Báo cáo | **LaTeX, tiếng Anh, ngắn gọn** |
 
 Quy tắc dùng tài liệu này:
@@ -339,7 +340,7 @@ Lưu ý triển khai PhoBERT:
 - Subword: chỉ subword đầu của mỗi từ mang nhãn, các subword còn lại gán `-100` (bỏ qua khi tính loss).
 - Giải mã: nhãn dự đoán theo từ → âm tiết → offset ký tự gốc.
 - Sửa chuỗi BIO không hợp lệ (I đứng sau O) theo quy tắc chuẩn: coi I mở đầu một span mới. Ghi rõ quy tắc trong báo cáo.
-- Huấn luyện trên **GPU riêng của nhóm**; lưu checkpoint tốt nhất theo dev F1.
+- Huấn luyện trên **GPU thuê vast.ai (RTX 4090)**; mọi phần khác (tiền xử lý, VnCoreNLP, CRF, LR, demo) chạy trên Mac. Lưu checkpoint tốt nhất theo dev F1 rồi chép về Mac.
 
 ### 5.6 Suy luận end-to-end (`src/pipeline/predict.py`)
 
@@ -485,7 +486,7 @@ Quy tắc tái lập:
   - `to_bio` round-trip: BIO → span khớp span gốc trên toàn bộ train/dev/test (trừ các trường hợp đã log ở P3).
   - Tách token cắt đúng tại điểm cưỡng bức và tách đúng chữ dính.
   - `span_metrics`: các ca nhỏ tính tay cho exact, partial, ghép 1–1, micro/macro.
-- Checkpoint lưu cục bộ trên máy có GPU, không đưa vào bản nộp (quá nặng). README ghi cách tái huấn luyện và cách chạy demo.
+- Checkpoint huấn luyện trên vast.ai, chép về Mac (chỉ bản tốt nhất mỗi seed), không đưa vào bản nộp (quá nặng). README ghi cách tái huấn luyện và cách chạy demo.
 
 ---
 
@@ -557,6 +558,7 @@ Mốc an toàn: **cuối ngày 5 (06/11) phải có SYS-ML chạy end-to-end tr�
 
 | Rủi ro | Khả năng | Ảnh hưởng | Giảm thiểu |
 |---|---|---|---|
+| GPU thuê bị gián đoạn hoặc tốn chi phí | Thấp | Trung bình | Chọn on-demand (không interruptible); chạy trong `tmux`; smoke test ngay ngày 2; huỷ instance khi xong |
 | Không kịp deadline 15/11 | Trung bình | Cao | Phạm vi đã thu gọn ở v2.2; mốc an toàn 06/11; hạn nội bộ 14/11 |
 | Cài môi trường mất thời gian (Java cho VnCoreNLP, `transformers` v5 khác API cũ) | Trung bình | Trung bình | Làm ngay ngày 2; dự phòng `underthesea`; đọc tài liệu v5 thay vì chép code mẫu cũ |
 | Căn nhãn từ/subword cho PhoBERT sai | Trung bình | Cao | Unit test round-trip trên mẫu nhỏ trước khi train; in 20 câu căn chỉnh để kiểm tra mắt |
@@ -577,7 +579,7 @@ Mốc an toàn: **cuối ngày 5 (06/11) phải có SYS-ML chạy end-to-end tr�
 | Q2 | Số thành viên? | **2 người**; không chia việc; phụ lục ghi cả hai 100% | Đã chốt |
 | Q3 | Thuyết trình? Định dạng, ngôn ngữ báo cáo? | **Không thuyết trình.** Báo cáo **LaTeX, tiếng Anh, ngắn gọn** | Đã chốt |
 | Q4 | Thiếu mục 5.3 trong đề? | **Lỗi đánh máy** | Đã chốt |
-| Q5 | GPU? | **Có GPU riêng** | Đã chốt |
+| Q5 | GPU? | **Thuê vast.ai, 1× RTX 4090**; máy local là MacBook Air M2 16 GB (chỉ dùng MPS để debug và chạy demo) | Đã chốt (sửa 2026-11-02) |
 | Q6 | 62,76% của bài gốc tính thế nào? | Macro-F1 thiết lập **chỉ khía cạnh**, khớp span **tuyệt đối**, cấp âm tiết. So với exact span F1 bước 1. Chi tiết mục 4.3 | Đã chốt |
 | Q7 | Công cụ tách từ? | **VnCoreNLP RDRSegmenter**; dự phòng `underthesea` | Đã chốt |
 | Q8 | Gộp STORAGE? | **Không gộp** | Đã chốt |
@@ -602,3 +604,4 @@ Câu hỏi mới: (chưa có)
 | 2026-11-02 | Trình bày kết quả theo **2 hệ thống**: SYS-ML (CRF → LR) vs SYS-DL (PhoBERT → PhoBERT) | Mỗi bước cần một mô hình; so sánh ML vs DL đáp ứng "≥2 mô hình" và "so sánh mô hình" |
 | 2026-11-02 | **Web demo Streamlit là bắt buộc**, chạy local trên trình duyệt, không dùng Colab, không cần link công khai | Quyết định của nhóm (Q9) |
 | 2026-11-02 | Bỏ bằng chứng làm việc nhóm; bảng phân công ghi cả hai 100% với công việc chung | Quyết định của nhóm |
+| 2026-11-02 | Huấn luyện PhoBERT trên vast.ai RTX 4090; mọi phần khác chạy trên MacBook Air M2 16 GB | Nhóm không có GPU riêng; Mac đủ cho tiền xử lý, ML và demo |
