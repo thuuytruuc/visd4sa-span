@@ -1,0 +1,80 @@
+{
+  "name": "e2_majority_dev",
+  "time": "2026-11-03T15:11:49+00:00",
+  "commit": "9b1ce290754e4f3d1fe2a6c8223943db4a379c20",
+  "config": {
+    "seed": 42,
+    "C": [
+      0.1,
+      1,
+      10
+    ],
+    "class_weight": [
+      null,
+      "balanced"
+    ],
+    "model": "majority",
+    "limit": null,
+    "selected": {},
+    "selection": "dev macro-F1 on gold spans",
+    "checkpoint": "checkpoints/majority.joblib"
+  },
+  "metrics": {
+    "grid": [
+      {
+        "accuracy": 0.6409826912339475,
+        "macro_f1": 0.2604060337983441,
+        "neutral_recall": 0.0,
+        "neutral_f1": 0.0
+      }
+    ],
+    "dev": {
+      "accuracy": 0.6409826912339475,
+      "macro_f1": 0.2604060337983441,
+      "per_class": {
+        "POSITIVE": {
+          "precision": 0.6409826912339475,
+          "recall": 1.0,
+          "f1": 0.7812181013950323,
+          "support": 2296
+        },
+        "NEGATIVE": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 1062
+        },
+        "NEUTRAL": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "support": 224
+        }
+      },
+      "confusion": {
+        "labels": [
+          "POSITIVE",
+          "NEGATIVE",
+          "NEUTRAL"
+        ],
+        "matrix": [
+          [
+            2296,
+            0,
+            0
+          ],
+          [
+            1062,
+            0,
+            0
+          ],
+          [
+            224,
+            0,
+            0
+          ]
+        ]
+      }
+    }
+  }
+}

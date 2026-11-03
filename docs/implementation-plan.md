@@ -255,6 +255,41 @@ Notes:
 
 **Done when:** `python scripts/06_evaluate.py --system ml --split dev` produces the E1, E2, E6 and E7 numbers for SYS-ML. At that point the project has one complete system.
 
+### Results (03/11)
+Status: done; SYS-ML is complete end to end. Commands: `05_train_stage2.py --model majority|lr --config configs/lr.yaml` (LR grid ≈2 min), then `06_evaluate.py --system ml --split dev` (≈6 s for 1,112 comments). `pytest`: 51 passed.
+
+**E2 and E6 (dev, 3,582 gold spans).** Selected by macro-F1: C = 10, no class weight → `checkpoints/lr.joblib`.
+
+| C | class weight | accuracy | macro-F1 | NEUTRAL recall |
+|---|---|---|---|---|
+| 0.1 | none | 0.8841 | 0.7501 | 0.3304 |
+| 0.1 | balanced | 0.8490 | 0.7574 | 0.7411 |
+| 1 | none | 0.9054 | 0.8094 | 0.5000 |
+| 1 | balanced | 0.8800 | 0.7861 | 0.7009 |
+| **10** | **none** | **0.9104** | **0.8154** | 0.5491 |
+| 10 | balanced | 0.9015 | 0.8101 | 0.6518 |
+| Majority (POSITIVE) | | 0.6410 | 0.2604 | 0 |
+
+Per class for the selected LR: POSITIVE F1 0.945, NEGATIVE 0.894, NEUTRAL 0.607 (P 0.680, R 0.549).
+
+**E1 and E7 (dev).** Stage 1 through `predict.py` reproduces the Phase 3 number exactly (0.5906), so the demo path is the evaluated path.
+
+| Dev, SYS-ML | micro P | micro R | micro F1 | macro F1 |
+|---|---|---|---|---|
+| Stage 1, exact | 0.6275 | 0.5578 | 0.5906 | 0.5575 |
+| Stage 1, partial | | | 0.8259 | 0.7806 |
+| Triple, oracle (gold spans) | | | 0.9104 | 0.7924 |
+| Triple, pipeline, exact | 0.5873 | 0.5221 | **0.5528** | **0.4203** |
+| Triple, pipeline, partial | 0.8021 | 0.7130 | 0.7550 | 0.5861 |
+| Paper, aspect-polarity, exact (**test**) | 0.6178 | 0.6299 | 0.6238 | 0.4570 |
+
+Notes:
+- **E6:** `balanced` always raises NEUTRAL recall (+10 to +41 points) but lowers accuracy, and raises macro-F1 only at C = 0.1. With the selected C = 10 it trades 0.005 macro-F1 for +0.10 NEUTRAL recall.
+- **E7:** stage 1 is the bottleneck. Stage 2 alone loses 9 points (oracle 0.91); the pipeline loses 36 more, almost all from exact span boundaries (pipeline partial is 0.755).
+- **Aspect confusion** (`reports/figures/dev_ml_confusion_aspect.pdf`): wrong-aspect pairs are rare; most errors are missed gold spans (NO_SPAN column, most for GENERAL 168 and PERFORMANCE 126) and, less often, extra predictions (238, mostly GENERAL).
+- **LR's best C is on the edge of the grid** (C = 10), like the CRF's c2 was. C ∈ {30, 100} costs about 1 min to check.
+- Outputs: `reports/results/eval_ml_dev.json`, `e2_{majority,lr}_dev.json`; tables `reports/tables/dev_ml_*.{csv,tex}` (booktabs; floats as percentages); figures `reports/figures/dev_ml_confusion_{aspect,polarity}.pdf`; predictions (offsets only, git-ignored) `checkpoints/predictions/ml_dev.jsonl`. `--split test` refuses to run without `--confirm-test`.
+
 ## Phase 5: Demo v1 with SYS-ML (Sat 07/11)
 - `app/streamlit_app.py`:
   - a text area, plus 5–8 example comments **loaded at runtime** from `data/raw/test.jsonl` (no data copied into the repo)

@@ -1,0 +1,18 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrr}
+\toprule
+C & class weight & accuracy & macro F1 & NEUTRAL R & NEUTRAL F1 \\
+\midrule
+10.00 & none & 88.41 & 75.01 & 33.04 & 46.84 \\
+10.00 & balanced & 84.90 & 75.74 & 74.11 & 53.21 \\
+1 & none & 90.54 & 80.94 & 50.00 & 60.54 \\
+1 & balanced & 88.00 & 78.61 & 70.09 & 55.97 \\
+10 & none & 91.04 & 81.54 & 54.91 & 60.74 \\
+10 & balanced & 90.15 & 81.01 & 65.18 & 60.08 \\
+\bottomrule
+\end{tabular}
+\caption{E6: LR class weight vs NEUTRAL recall (dev, gold spans)}
+\label{tab:dev_ml_e6_class_weight}
+\end{table}
