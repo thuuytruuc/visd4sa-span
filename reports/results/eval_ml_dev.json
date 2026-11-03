@@ -1,11 +1,11 @@
 {
   "name": "eval_ml_dev",
-  "time": "2026-11-03T15:14:57+00:00",
-  "commit": "9b1ce290754e4f3d1fe2a6c8223943db4a379c20",
+  "time": "2026-11-03T15:30:45+00:00",
+  "commit": "1bcab97a981c4baf5fc99540780a1f9b0de858d4",
   "config": {
     "system": "ml",
     "split": "dev",
-    "seconds": 5.6
+    "seconds": 5.8
   },
   "metrics": {
     "stage1": {

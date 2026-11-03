@@ -1,13 +1,15 @@
 {
   "name": "e2_lr_dev",
-  "time": "2026-11-03T15:13:39+00:00",
-  "commit": "9b1ce290754e4f3d1fe2a6c8223943db4a379c20",
+  "time": "2026-11-03T15:30:26+00:00",
+  "commit": "1bcab97a981c4baf5fc99540780a1f9b0de858d4",
   "config": {
     "seed": 42,
     "C": [
       0.1,
       1,
-      10
+      10,
+      30,
+      100
     ],
     "class_weight": [
       null,
@@ -71,6 +73,38 @@
         "macro_f1": 0.8100698384151507,
         "neutral_recall": 0.6517857142857143,
         "neutral_f1": 0.6008230452674898
+      },
+      {
+        "C": 30,
+        "class_weight": null,
+        "accuracy": 0.9098269123394751,
+        "macro_f1": 0.8119969783923616,
+        "neutral_recall": 0.5535714285714286,
+        "neutral_f1": 0.5961538461538461
+      },
+      {
+        "C": 30,
+        "class_weight": "balanced",
+        "accuracy": 0.9022892238972641,
+        "macro_f1": 0.8074102616304661,
+        "neutral_recall": 0.6294642857142857,
+        "neutral_f1": 0.5911949685534591
+      },
+      {
+        "C": 100,
+        "class_weight": null,
+        "accuracy": 0.9078726968174204,
+        "macro_f1": 0.8141172521467436,
+        "neutral_recall": 0.5714285714285714,
+        "neutral_f1": 0.6080760095011877
+      },
+      {
+        "C": 100,
+        "class_weight": "balanced",
+        "accuracy": 0.8994974874371859,
+        "macro_f1": 0.8036124792977576,
+        "neutral_recall": 0.6071428571428571,
+        "neutral_f1": 0.5887445887445888
       }
     ],
     "dev": {
