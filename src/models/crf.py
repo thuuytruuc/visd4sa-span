@@ -1,1 +1,51 @@
-"""CRF stage-1 tagger via sklearn-crfsuite (M1, spec §5.5)."""
+"""CRF stage-1 tagger via sklearn-crfsuite (M1, spec §5.5).
+
+L-BFGS with L1 (c1) and L2 (c2) regularization over the 21 stage-1 tags, at token (syllable) level.
+"""
+from pathlib import Path
+from typing import Sequence
+
+import sklearn_crfsuite
+
+from src.data.to_bio import repair_bio
+from src.features.crf_features import sent_features
+
+
+def featurize(records: Sequence[dict], mode: str = "gold") -> list[list[dict]]:
+    """Features for processed records (data/processed). `mode` "gold" uses the gold-cut tokens
+    (training labels), "infer" the inference-mode tokens (no gold cuts)."""
+    out = []
+    for rec in records:
+        src = rec if mode == "gold" else rec["infer"]
+        out.append(sent_features(src["nfc"], [t[1:] for t in src["tokens"]]))
+    return out
+
+
+class CRFTagger:
+    def __init__(self, c1: float = 0.1, c2: float = 0.1, max_iter: int = 200, model_path: str | Path | None = None):
+        self.params = {"c1": c1, "c2": c2, "max_iter": max_iter}
+        self.model_path = str(model_path) if model_path else None
+        self.crf = sklearn_crfsuite.CRF(
+            algorithm="lbfgs", c1=c1, c2=c2, max_iterations=max_iter,
+            all_possible_transitions=True, model_filename=self.model_path,
+        )
+
+    def fit(self, X: list[list[dict]], y: list[list[str]]) -> "CRFTagger":
+        if self.model_path:
+            Path(self.model_path).parent.mkdir(parents=True, exist_ok=True)
+        self.crf.fit(X, y)
+        return self
+
+    def predict(self, X: list[list[dict]]) -> list[list[str]]:
+        """Predicted tags, BIO-repaired (an I-X not continuing X becomes B-X)."""
+        return [repair_bio(list(tags)) for tags in self.crf.predict(X)]
+
+    @classmethod
+    def load(cls, model_path: str | Path) -> "CRFTagger":
+        """Load a model written by fit() with `model_path` set."""
+        if not Path(model_path).exists():
+            raise FileNotFoundError(model_path)
+        tagger = cls.__new__(cls)
+        tagger.params, tagger.model_path = {}, str(model_path)
+        tagger.crf = sklearn_crfsuite.CRF(model_filename=str(model_path))
+        return tagger

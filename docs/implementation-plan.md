@@ -213,6 +213,36 @@ Details:
 
 **Done when:** you have the dev exact and partial F1 (micro and macro) and per-aspect F1 for the CRF.
 
+### Results (03/11)
+Status: done. `python scripts/04_train_stage1.py --model crf --config configs/crf.yaml` trains the 9 configs, 5 at a time, in about 5 minutes (≈2.5 min each on the full train set). All numbers are on dev, inference-mode tokens (no gold cuts), exact match unless noted.
+
+| c1 \ c2 | 0.01 | 0.1 | 0.5 |
+|---|---|---|---|
+| 0.01 | 0.5584 | 0.5795 | 0.5882 |
+| 0.1 | 0.5675 | 0.5801 | **0.5906** |
+| 0.5 | 0.5794 | 0.5795 | 0.5845 |
+
+Selected c1 = 0.1, c2 = 0.5 → `checkpoints/crf.crfsuite`, `reports/results/e1_crf_dev.json`.
+
+| Dev, selected CRF | P | R | F1 |
+|---|---|---|---|
+| Exact, micro | 0.6275 | 0.5578 | **0.5906** |
+| Exact, macro (10 aspects) | | | 0.5575 |
+| Partial, micro | | | 0.8259 |
+| Partial, macro | | | 0.7806 |
+| Exact micro on gold-cut tokens (upper bound from tokenization) | | | 0.5923 |
+| seqeval on gold-cut tokens (cross-check) | | | 0.5923 ✅ |
+| Token accuracy on gold-cut tokens | | | 0.7341 |
+
+Per-aspect exact F1: BATTERY 0.672, CAMERA 0.670, DESIGN 0.648, GENERAL 0.622, SCREEN 0.559, SER&ACC 0.548, PERFORMANCE 0.538, FEATURES 0.517, STORAGE 0.444 (18 gold spans), PRICE 0.357.
+
+Notes:
+- **Inference mode costs almost nothing:** 0.5906 without gold cuts vs 0.5923 with them, matching the 0.25% unreachable boundaries of Phase 1c.
+- **Partial vs exact:** partial F1 is 23 points higher, so most CRF errors are boundary errors (E-BND), not missed spans.
+- **For reference only (paper numbers are on test):** the paper's "Aspect" row is 65.89 micro / 62.76 macro. Test is not run until Phase 9.
+- **The best config sits on the edge of the grid** (largest c2). Extending c2 to {1, 2} is cheap (≈2.5 min per config) if we want to check it before freezing configs.
+- R1 has one feature beyond the spec's list: `glued`, whether a token touches the previous one with no whitespace (the lost-newline signal of Q-3a).
+
 ## Phase 4: SYS-ML stage 2 and end-to-end, the safety milestone (Fri 06/11)
 1. **`features/tfidf.py` (R2):** a `FeatureUnion` of syllable 1–2-gram TF-IDF and `char_wb` 2–5-gram TF-IDF on the NFC span text. Add the aspect as a feature, either a prefix token `__ASP_BATTERY__` or a one-hot.
 2. **`models/linear.py`:** a majority baseline and LR. Grid over C ∈ {0.1, 1, 10} × `class_weight` ∈ {None, balanced}. This grid is also E6, so record NEUTRAL recall for every config.
