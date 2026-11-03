@@ -208,19 +208,19 @@ Details:
 3. **`04_train_stage1.py --model crf`:**
    - Train on the gold-cut train tokenization.
    - Predict on dev in **inference mode**, decode to char spans and compute exact F1.
-   - Grid search over c1 × c2 (9 configs, `max_iter` 200), selecting by dev exact micro-F1.
+   - Grid search over c1 × c2 (15 configs: c1 ∈ {0.01, 0.1, 0.5}, c2 ∈ {0.01, 0.1, 0.5, 1, 2}; `max_iter` 200), selecting by dev exact micro-F1.
 4. Save `checkpoints/crf.crfsuite` and `reports/results/e1_crf_dev.json`.
 
 **Done when:** you have the dev exact and partial F1 (micro and macro) and per-aspect F1 for the CRF.
 
 ### Results (03/11)
-Status: done. `python scripts/04_train_stage1.py --model crf --config configs/crf.yaml` trains the 9 configs, 5 at a time, in about 5 minutes (≈2.5 min each on the full train set). All numbers are on dev, inference-mode tokens (no gold cuts), exact match unless noted.
+Status: done. `python scripts/04_train_stage1.py --model crf --config configs/crf.yaml` trains the 15 configs, 5 at a time, in about 8 minutes (≈2.5 min each on the full train set). All numbers are on dev, inference-mode tokens (no gold cuts), exact match unless noted.
 
-| c1 \ c2 | 0.01 | 0.1 | 0.5 |
-|---|---|---|---|
-| 0.01 | 0.5584 | 0.5795 | 0.5882 |
-| 0.1 | 0.5675 | 0.5801 | **0.5906** |
-| 0.5 | 0.5794 | 0.5795 | 0.5845 |
+| c1 \ c2 | 0.01 | 0.1 | 0.5 | 1 | 2 |
+|---|---|---|---|---|---|
+| 0.01 | 0.5584 | 0.5795 | 0.5882 | 0.5851 | 0.5822 |
+| 0.1 | 0.5675 | 0.5801 | **0.5906** | 0.5850 | 0.5846 |
+| 0.5 | 0.5794 | 0.5795 | 0.5845 | 0.5866 | 0.5837 |
 
 Selected c1 = 0.1, c2 = 0.5 → `checkpoints/crf.crfsuite`, `reports/results/e1_crf_dev.json`.
 
@@ -240,7 +240,7 @@ Notes:
 - **Inference mode costs almost nothing:** 0.5906 without gold cuts vs 0.5923 with them, matching the 0.25% unreachable boundaries of Phase 1c.
 - **Partial vs exact:** partial F1 is 23 points higher, so most CRF errors are boundary errors (E-BND), not missed spans.
 - **For reference only (paper numbers are on test):** the paper's "Aspect" row is 65.89 micro / 62.76 macro. Test is not run until Phase 9.
-- **The best config sits on the edge of the grid** (largest c2). Extending c2 to {1, 2} is cheap (≈2.5 min per config) if we want to check it before freezing configs.
+- **Grid extended to c2 ∈ {1, 2}** because the first best config sat on the edge (c2 = 0.5). Both are worse for every c1, so the optimum is inside the grid; the 9 original configs reproduced exactly (L-BFGS is deterministic).
 - R1 has one feature beyond the spec's list: `glued`, whether a token touches the previous one with no whitespace (the lost-newline signal of Q-3a).
 
 ## Phase 4: SYS-ML stage 2 and end-to-end, the safety milestone (Fri 06/11)

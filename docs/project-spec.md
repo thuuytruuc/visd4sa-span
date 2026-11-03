@@ -328,7 +328,7 @@ So sánh biểu diễn trong báo cáo: **R1 vs R3** ở bước 1, **R2 vs R3**
 
 | ID | Mô hình | Hệ thống / bước | Họ | Cấu hình khởi đầu (chọn lại trên dev) |
 |---|---|---|---|---|
-| M1 | **CRF** (`sklearn-crfsuite`) | SYS-ML / bước 1 | ML (mô hình xác suất cho chuỗi) | L-BFGS, c1 ∈ {0,01; 0,1; 0,5}, c2 ∈ {0,01; 0,1; 0,5}, max_iter 200 |
+| M1 | **CRF** (`sklearn-crfsuite`) | SYS-ML / bước 1 | ML (mô hình xác suất cho chuỗi) | L-BFGS, c1 ∈ {0,01; 0,1; 0,5}, c2 ∈ {0,01; 0,1; 0,5; 1; 2}, max_iter 200 |
 | M2 | **Logistic Regression** (`scikit-learn`) | SYS-ML / bước 2 | ML | C ∈ {0,1; 1; 10}; `class_weight` ∈ {None, balanced} |
 | M3 | **PhoBERT token classification** | SYS-DL / bước 1 | DL (transformer) | `vinai/phobert-base` (đã chạy thử trên GPU ngày 2026-11-03); lr 2e-5–5e-5; 5–10 epoch; batch hiệu dụng 16; max_len 256; warmup 10%; fp16 |
 | M4 | **PhoBERT sequence classification** | SYS-DL / bước 2 | DL (transformer) | Như M3; đầu vào `"<khía cạnh> </s> <span>"` |
@@ -648,3 +648,4 @@ Câu hỏi mới:
 | 2026-11-03 | Môi trường GPU dựng bằng **venv riêng** qua `scripts/setup_gpu.sh`; `requirements.txt` không ghi torch | Môi trường gốc của image gây 3 lỗi liên tiếp (torch cũ, brotli/zstandard cũ, torchvision lệch) |
 | 2026-11-03 | Tách từ P4 chạy trên laptop, tải kết quả lên GPU; demo chạy PhoBERT trên CPU laptop | Máy GPU không cần Java; demo chỉ chạy local |
 | 2026-11-03 | **Cập nhật số liệu Q-3** theo script: 1.024 span cắt từ (thay ~1.141), Q-3a 836 biên, Q-3b 160 biên; Q-4 raw 1.024 < NFC 1.618 < NFD 28.838 | Số cũ không tái lập được với định nghĩa ký tự chữ/số nào (`isalnum` cho 1.021, đếm theo biên cho 1.173); mọi số trong báo cáo phải sinh từ script |
+| 2026-11-03 | **Mở rộng lưới CRF:** c2 thêm {1; 2} (15 cấu hình) | Cấu hình tốt nhất của lưới 3×3 (c1 = 0,1; c2 = 0,5) nằm ở biên; c2 = 1 và 2 đều kém hơn trên dev, nên lựa chọn giữ nguyên |

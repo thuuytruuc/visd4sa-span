@@ -1,7 +1,7 @@
 {
   "name": "e1_crf_dev",
-  "time": "2026-11-03T02:53:30+00:00",
-  "commit": "3c198c224a4dc210cd80267eb94c5be0eeaad673",
+  "time": "2026-11-03T03:15:19+00:00",
+  "commit": "101b80466adee54d29648a4acdc40bd6f347b44e",
   "config": {
     "seed": 42,
     "c1": [
@@ -12,7 +12,9 @@
     "c2": [
       0.01,
       0.1,
-      0.5
+      0.5,
+      1,
+      2
     ],
     "max_iter": 200,
     "model": "crf",
@@ -30,7 +32,7 @@
         "c1": 0.01,
         "c2": 0.01,
         "model_path": "checkpoints/crf_grid/crf_c1-0.01_c2-0.01.crfsuite",
-        "seconds": 149,
+        "seconds": 147,
         "exact_micro_f1": 0.5583577712609971,
         "exact_macro_f1": 0.5292617209492891,
         "partial_micro_f1": 0.8131964809384165,
@@ -40,7 +42,7 @@
         "c1": 0.01,
         "c2": 0.1,
         "model_path": "checkpoints/crf_grid/crf_c1-0.01_c2-0.1.crfsuite",
-        "seconds": 150,
+        "seconds": 147,
         "exact_micro_f1": 0.5795104792613219,
         "exact_macro_f1": 0.551283627389401,
         "partial_micro_f1": 0.8219258390737213,
@@ -50,17 +52,37 @@
         "c1": 0.01,
         "c2": 0.5,
         "model_path": "checkpoints/crf_grid/crf_c1-0.01_c2-0.5.crfsuite",
-        "seconds": 151,
+        "seconds": 148,
         "exact_micro_f1": 0.5882006767691629,
         "exact_macro_f1": 0.5516830187681157,
         "partial_micro_f1": 0.8253641312343681,
         "partial_macro_f1": 0.7768654969534069
       },
       {
+        "c1": 0.01,
+        "c2": 1,
+        "model_path": "checkpoints/crf_grid/crf_c1-0.01_c2-1.crfsuite",
+        "seconds": 148,
+        "exact_micro_f1": 0.5851048015460086,
+        "exact_macro_f1": 0.5527939658804925,
+        "partial_micro_f1": 0.8235469005500222,
+        "partial_macro_f1": 0.7787235482107189
+      },
+      {
+        "c1": 0.01,
+        "c2": 2,
+        "model_path": "checkpoints/crf_grid/crf_c1-0.01_c2-2.crfsuite",
+        "seconds": 146,
+        "exact_micro_f1": 0.5821722846441947,
+        "exact_macro_f1": 0.545660873727755,
+        "partial_micro_f1": 0.823071161048689,
+        "partial_macro_f1": 0.7730184998420909
+      },
+      {
         "c1": 0.1,
         "c2": 0.01,
         "model_path": "checkpoints/crf_grid/crf_c1-0.1_c2-0.01.crfsuite",
-        "seconds": 150,
+        "seconds": 147,
         "exact_micro_f1": 0.5675003656574522,
         "exact_macro_f1": 0.5398434459120401,
         "partial_micro_f1": 0.8202427965481938,
@@ -70,7 +92,7 @@
         "c1": 0.1,
         "c2": 0.1,
         "model_path": "checkpoints/crf_grid/crf_c1-0.1_c2-0.1.crfsuite",
-        "seconds": 151,
+        "seconds": 147,
         "exact_micro_f1": 0.5801145542664121,
         "exact_macro_f1": 0.5465180293793772,
         "partial_micro_f1": 0.8242032603906595,
@@ -80,17 +102,37 @@
         "c1": 0.1,
         "c2": 0.5,
         "model_path": "checkpoints/crf_grid/crf_c1-0.1_c2-0.5.crfsuite",
-        "seconds": 131,
+        "seconds": 149,
         "exact_micro_f1": 0.590600059119125,
         "exact_macro_f1": 0.557503863263368,
         "partial_micro_f1": 0.8258941767661837,
         "partial_macro_f1": 0.7805519416168443
       },
       {
+        "c1": 0.1,
+        "c2": 1,
+        "model_path": "checkpoints/crf_grid/crf_c1-0.1_c2-1.crfsuite",
+        "seconds": 147,
+        "exact_micro_f1": 0.5849673202614379,
+        "exact_macro_f1": 0.5455201233328901,
+        "partial_micro_f1": 0.825906120023767,
+        "partial_macro_f1": 0.7730236419393639
+      },
+      {
+        "c1": 0.1,
+        "c2": 2,
+        "model_path": "checkpoints/crf_grid/crf_c1-0.1_c2-2.crfsuite",
+        "seconds": 148,
+        "exact_micro_f1": 0.5845969073712656,
+        "exact_macro_f1": 0.5505418627787906,
+        "partial_micro_f1": 0.8236000600510434,
+        "partial_macro_f1": 0.7770328262187662
+      },
+      {
         "c1": 0.5,
         "c2": 0.01,
         "model_path": "checkpoints/crf_grid/crf_c1-0.5_c2-0.01.crfsuite",
-        "seconds": 131,
+        "seconds": 155,
         "exact_micro_f1": 0.5794337685198768,
         "exact_macro_f1": 0.5489160819149651,
         "partial_micro_f1": 0.8244095643244829,
@@ -100,7 +142,7 @@
         "c1": 0.5,
         "c2": 0.1,
         "model_path": "checkpoints/crf_grid/crf_c1-0.5_c2-0.1.crfsuite",
-        "seconds": 134,
+        "seconds": 157,
         "exact_micro_f1": 0.579518779342723,
         "exact_macro_f1": 0.5442589383347798,
         "partial_micro_f1": 0.8257042253521126,
@@ -110,11 +152,31 @@
         "c1": 0.5,
         "c2": 0.5,
         "model_path": "checkpoints/crf_grid/crf_c1-0.5_c2-0.5.crfsuite",
-        "seconds": 132,
+        "seconds": 156,
         "exact_micro_f1": 0.5845101828452505,
         "exact_macro_f1": 0.5547911041916016,
         "partial_micro_f1": 0.8229522818492642,
         "partial_macro_f1": 0.78059321222331
+      },
+      {
+        "c1": 0.5,
+        "c2": 1,
+        "model_path": "checkpoints/crf_grid/crf_c1-0.5_c2-1.crfsuite",
+        "seconds": 155,
+        "exact_micro_f1": 0.5865871833084948,
+        "exact_macro_f1": 0.5457526085375137,
+        "partial_micro_f1": 0.8280178837555887,
+        "partial_macro_f1": 0.7751465987637066
+      },
+      {
+        "c1": 0.5,
+        "c2": 2,
+        "model_path": "checkpoints/crf_grid/crf_c1-0.5_c2-2.crfsuite",
+        "seconds": 155,
+        "exact_micro_f1": 0.5836961417204625,
+        "exact_macro_f1": 0.549041060246273,
+        "partial_micro_f1": 0.8248010809187809,
+        "partial_macro_f1": 0.780123286170762
       }
     ],
     "dev": {
