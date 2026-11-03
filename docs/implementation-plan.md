@@ -131,8 +131,8 @@ Already installed: Temurin JDK 21 and 23 (both arm64); Homebrew Python 3.10.
 | Q-4 non-NFC comments | 227 | 33 | 71 | 331 | ✅ |
 | Q-5 comments with unsorted labels | 471 | 69 | 147 | 687 | (not in spec) |
 | P3 spans with surrounding whitespace trimmed | 923 | 144 | 215 | 1,282 | (not in spec) |
-| Q-3 spans with a mid-word boundary | 720 | 104 | 200 | **1,024** | spec says ~1,141 (see below) |
-| Q-3a boundaries kept as glued words | 611 | 86 | 139 | 836 (2.4% of spans) | ~2.6% ✅ |
+| Q-3 spans with a mid-word boundary | 720 | 104 | 200 | **1,024** | ✅ (spec updated from ~1,141) |
+| Q-3a boundaries kept as glued words | 611 | 86 | 139 | 836 (2.4% of spans) | ✅ |
 | Q-3b boundaries snapped (P3) | 100 | 15 | 45 | 160 (0.45%) | <0.5% ✅ |
 | Other mid-word boundaries kept | 122 | 20 | 35 | 177 | – |
 | BIO round trip | 7,785/7,785 | 1,112/1,112 | 2,225/2,225 | **100%** | ≈100% ✅ |
@@ -140,7 +140,7 @@ Already installed: Temurin JDK 21 and 23 (both arm64); Homebrew Python 3.10.
 | … same, with the glued-word split off (E5(a)) | 733 | 106 | 173 | 1,012 (1.43%) | – |
 
 Details:
-- **Q-3 count:** no word-character definition reproduces 1,141. Letters, marks and digits give 1,024 spans; `isalnum` or `\w` gives 1,021; counting boundaries rather than spans gives 1,173. The original `inspect_*.py` scripts aren't in the repo, so the report should use the reproducible 1,024.
+- **Q-3 count:** no word-character definition reproduces 1,141. Letters, marks and digits give 1,024 spans; `isalnum` or `\w` gives 1,021; counting boundaries rather than spans gives 1,173. The original `inspect_*.py` scripts aren't in the repo, so spec §3.5 Q-3/Q-3a/Q-3b/Q-4 and §5.3 now use the reproducible counts (NFC 1,618 and NFD 28,838 with the same definition).
 - **Q-3b snap rule** (`snap_boundaries`): extend a boundary to the edge of its letter run only when
   - it is not a glued-word boundary,
   - the left-out fragment is ≤2 characters,

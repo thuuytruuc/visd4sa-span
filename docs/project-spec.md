@@ -193,10 +193,10 @@ Ví dụ thứ hai cho thấy: viết tắt ("Cam" = camera), cách nói ví von
 |---|---|---|---|
 | Q-1 | Span chồng lấn / lồng nhau | **0 cặp** trên cả 3 tập | BIO 1–1, không cần quy tắc giải quyết chồng lấn |
 | Q-2 | Span vượt độ dài văn bản (`end > len(text)`) | 122 span (train 81, dev 14, test 27); dư 1–2 ký tự, nội dung span vẫn đúng | Cắt `end = len(text)` (P3); ghi log số lượng |
-| Q-3 | Span cắt ngang "từ" (biên nằm giữa 2 ký tự chữ/số) | ~1.141 span (~3,2%) trên văn bản thô | Chia hai loại (Q-3a, Q-3b) bên dưới |
-| Q-3a | ↳ Do câu dính liền vì mất xuống dòng, ví dụ `máy quá OK][Pin trâu` | Phần lớn Q-3 (~2,6% tổng span) | Span đúng, **bắt buộc cắt token tại biên span** (P2) |
-| Q-3b | ↳ Lệch biên thật 1–2 ký tự, ví dụ `N[hận định chung…]` | <0,5% tổng span | Kéo biên về ranh giới từ gần nhất (P3); ghi log và đếm |
-| Q-4 | Dạng Unicode của văn bản | 331 bình luận (3,0%) ở dạng lẫn lộn, không phải NFC thuần | **Offset tính trên văn bản thô**: số span cắt từ thấp nhất khi dùng văn bản thô (raw 1.141 < NFC 1.847 < NFD 16.868). Vì vậy gán BIO trên văn bản thô trước, chuẩn hoá NFC sau (P1) |
+| Q-3 | Span cắt ngang "từ" (biên nằm giữa 2 ký tự chữ/số) | 1.024 span (2,9%) trên văn bản thô, gồm 1.173 biên cắt từ (định nghĩa chữ/số: `[\p{L}\p{M}\p{N}]`; `scripts/01_validate.py`, `02_to_bio.py`) | Chia hai loại (Q-3a, Q-3b) bên dưới; 177 biên còn lại không thuộc hai loại được giữ nguyên |
+| Q-3a | ↳ Do câu dính liền vì mất xuống dòng, ví dụ `máy quá OK][Pin trâu` | Phần lớn Q-3: 836 biên (≈2,4% tổng span) | Span đúng, **bắt buộc cắt token tại biên span** (P2) |
+| Q-3b | ↳ Lệch biên thật 1–2 ký tự, ví dụ `N[hận định chung…]` | 160 biên được kéo (0,45% tổng span) | Kéo biên ra ranh giới từ gần nhất khi phần bị cắt ≤2 ký tự và cả chuỗi là âm tiết có trong từ điển `vi-vocab` của VnCoreNLP (P3); ghi log và đếm |
+| Q-4 | Dạng Unicode của văn bản | 331 bình luận (3,0%) ở dạng lẫn lộn, không phải NFC thuần | **Offset tính trên văn bản thô**: số span cắt từ thấp nhất khi dùng văn bản thô (raw 1.024 < NFC 1.618 < NFD 28.838). Vì vậy gán BIO trên văn bản thô trước, chuẩn hoá NFC sau (P1) |
 | Q-5 | Thứ tự span trong `labels` | Không đảm bảo theo vị trí | Sắp xếp theo `start` trước khi chuyển BIO |
 | Q-6 | Bình luận không có span | 225 | Giữ lại (toàn O) |
 | Q-7 | Độ dài so với giới hạn PhoBERT (256 subword) | 99% bình luận ≤ ~115 token khoảng trắng; dài nhất 205 | Đặt `max_length=256`, đếm số câu bị cắt sau khi tách subword và báo cáo số lượng |
@@ -304,8 +304,8 @@ Lưu ý: điểm cắt cưỡng bức dùng nhãn vàng nên **chỉ áp dụng 
 | ID | Kỹ thuật | Tương ứng trong đề | Lý do (gắn với dữ liệu) | Áp dụng cho |
 |---|---|---|---|---|
 | P1 | **Chuẩn hoá Unicode NFC**, làm **sau** khi gán BIO, ở mức token | Text normalization | 331 câu (3,0%) dạng Unicode lẫn lộn. Offset tính trên văn bản thô, nên chuẩn hoá trước sẽ lệch nhãn (Q-4). Sau NFC, các biến thể cùng một chữ trở thành một token, giảm từ vựng | Mọi mô hình |
-| P2 | **Tách token có căn chỉnh**: cắt tại biên span, tách chữ dính, tách emoji/dấu câu thành token riêng | Tokenization | ~2,6% span nằm trong chuỗi chữ dính do mất xuống dòng (Q-3a); emoji và dấu câu dính vào chữ | Mọi mô hình |
-| P3 | **Làm sạch offset nhãn**: cắt `end` vượt độ dài; kéo biên lệch | Data cleaning | 122 span vượt độ dài (Q-2); <0,5% span lệch biên thật (Q-3b). Không sửa thì BIO sai | Dữ liệu train/đánh giá |
+| P2 | **Tách token có căn chỉnh**: cắt tại biên span, tách chữ dính, tách emoji/dấu câu thành token riêng | Tokenization | ~2,4% span nằm trong chuỗi chữ dính do mất xuống dòng (Q-3a); emoji và dấu câu dính vào chữ | Mọi mô hình |
+| P3 | **Làm sạch offset nhãn**: cắt `end` vượt độ dài; kéo biên lệch | Data cleaning | 122 span vượt độ dài (Q-2); 0,45% span lệch biên thật (Q-3b). Không sửa thì BIO sai | Dữ liệu train/đánh giá |
 | P4 | **Tách từ tiếng Việt bằng VnCoreNLP RDRSegmenter** (`py_vncorenlp`) | Word segmentation | PhoBERT được pretrain trên văn bản tách từ bằng RDRSegmenter, nên dùng cùng công cụ để tránh lệch phân phối đầu vào. Tách từ gom âm tiết thành từ ghép ("kiểu_dáng", "nhân_viên") | PhoBERT; CRF trong ablation E5 |
 
 Ghi chú:
@@ -647,3 +647,4 @@ Câu hỏi mới:
 | 2026-11-03 | **Chốt phiên bản:** Python 3.10, torch 2.14.1+cu126, transformers 5.20.2 (thay 5.22.1); laptop dùng cùng phiên bản | Image GPU dùng Python 3.10; transformers ≥ 5.21 yêu cầu Python ≥ 3.11; đã chạy thử PhoBERT trên GPU thành công |
 | 2026-11-03 | Môi trường GPU dựng bằng **venv riêng** qua `scripts/setup_gpu.sh`; `requirements.txt` không ghi torch | Môi trường gốc của image gây 3 lỗi liên tiếp (torch cũ, brotli/zstandard cũ, torchvision lệch) |
 | 2026-11-03 | Tách từ P4 chạy trên laptop, tải kết quả lên GPU; demo chạy PhoBERT trên CPU laptop | Máy GPU không cần Java; demo chỉ chạy local |
+| 2026-11-03 | **Cập nhật số liệu Q-3** theo script: 1.024 span cắt từ (thay ~1.141), Q-3a 836 biên, Q-3b 160 biên; Q-4 raw 1.024 < NFC 1.618 < NFD 28.838 | Số cũ không tái lập được với định nghĩa ký tự chữ/số nào (`isalnum` cho 1.021, đếm theo biên cho 1.173); mọi số trong báo cáo phải sinh từ script |
