@@ -1,0 +1,63 @@
+{
+  "segmenter": "vncorenlp",
+  "train": {
+    "gold": {
+      "tokens": 318860,
+      "tokens_changed_by_nfc": 3342,
+      "chunks": 46845,
+      "split_tokens": 0,
+      "respelled_tokens": 414,
+      "words": 287179,
+      "multi_syllable_words": 31125
+    },
+    "infer": {
+      "tokens": 318767,
+      "chunks": 7785,
+      "split_tokens": 0,
+      "respelled_tokens": 414,
+      "words": 287114,
+      "gold_boundaries": 49542,
+      "unreachable_boundaries_word_level": 206
+    }
+  },
+  "dev": {
+    "gold": {
+      "tokens": 45206,
+      "tokens_changed_by_nfc": 420,
+      "chunks": 6692,
+      "split_tokens": 1,
+      "respelled_tokens": 66,
+      "words": 40754,
+      "multi_syllable_words": 4371
+    },
+    "infer": {
+      "tokens": 45191,
+      "chunks": 1112,
+      "split_tokens": 1,
+      "respelled_tokens": 66,
+      "words": 40747,
+      "gold_boundaries": 7164,
+      "unreachable_boundaries_word_level": 40
+    }
+  },
+  "test": {
+    "gold": {
+      "tokens": 91954,
+      "tokens_changed_by_nfc": 1172,
+      "chunks": 13478,
+      "split_tokens": 0,
+      "respelled_tokens": 128,
+      "words": 82795,
+      "multi_syllable_words": 9036
+    },
+    "infer": {
+      "tokens": 91929,
+      "chunks": 2225,
+      "split_tokens": 0,
+      "respelled_tokens": 128,
+      "words": 82793,
+      "gold_boundaries": 14086,
+      "unreachable_boundaries_word_level": 49
+    }
+  }
+}

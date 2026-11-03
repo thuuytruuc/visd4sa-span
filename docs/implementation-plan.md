@@ -178,6 +178,28 @@ Details:
 
 **Done when:** processed data exists for all splits and the metric tests pass.
 
+### Results (04/11)
+Status: done. `python scripts/03_preprocess.py` takes about 35 s for all splits; `pytest` gives 44 passed.
+
+| Check | train | dev | test | total |
+|---|---|---|---|---|
+| Tokens changed by NFC (P1) | 3,342 | 420 | 1,172 | 4,934 (1.1%) |
+| Chunks segmented in gold mode (between span boundaries) | 46,845 | 6,692 | 13,478 | 67,015 |
+| Chunks that fell back to one word per token | 0 | 0 | 0 | **0** |
+| Multi-syllable words (gold mode) | 31,125 | 4,371 | 9,036 | 44,532 |
+| Tokens VnCoreNLP respelled (tone-mark position) | 414 | 66 | 128 | 608 |
+| Tokens VnCoreNLP split over two words | 0 | 1 | 0 | 1 |
+| Gold boundaries inside an inference-mode word | 206 | 40 | 49 | 295 / 70,792 (0.42%) |
+
+Details:
+- **Word mapping:** each record in `data/processed/{split}.jsonl` has `words` (token indices per word) and `word_text` for both gold mode and `infer` mode (no gold cuts, whole comment segmented at once). The GPU box reads `infer` instead of running VnCoreNLP.
+- **What VnCoreNLP changes**, both handled by the aligner in `segment.py`:
+  - It moves old-style tone marks (`khóa` → `khoá`, `tùy` → `tuỳ`). Before this was tolerated, 5% of comments fell back. `word_text` keeps VnCoreNLP's spelling, since PhoBERT's pretraining data was segmented with VnCoreNLP; CRF features keep using the NFC tokens.
+  - Through pyjnius it corrupts characters outside the BMP (`😍` → U+F60D). The aligner accepts these, and `word_text` keeps the original emoji.
+- **Chunk boundaries:** a chunk also breaks after a token that ends at a span boundary, not only before one that starts at it. Otherwise a span end followed by a space let VnCoreNLP glue the span's last syllable to the next word (23 cases before the fix).
+- **Ceiling for word-level models:** 0.42% of gold boundaries fall inside an inference-mode word (0.25% inside a token), so word segmentation costs PhoBERT very little exact-match recall.
+- **Metrics:** `span_metrics.py` gives exact/partial micro, macro (over the 10 aspects or 30 labels; all 30 labels occur in dev and test) and per-label scores, triple F1, token accuracy, a `seqeval` cross-check and stage-2 polarity scores. `confusion.py` pairs same-aspect spans first, then other overlapping spans, then counts the rest as NO_SPAN.
+
 ## Phase 3: SYS-ML stage 1, CRF (Thu 05/11)
 1. **`crf_features.py` (R1):**
    - token features: lowercase, shape (`Xx`, `d`, punctuation), is_upper/title/digit/punct, prefixes and suffixes of 1–3 characters
