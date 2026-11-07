@@ -1,4 +1,5 @@
 """CRF features (R1) and the CRF wrapper on a toy corpus."""
+import copy
 import pickle
 import threading
 import time
@@ -99,3 +100,11 @@ def test_crf_tagger_pickles(tmp_path):
     tagger, X = _toy_tagger(tmp_path)
     copy = pickle.loads(pickle.dumps(tagger))  # a process pool or copy.deepcopy does this
     assert copy.predict(X) == tagger.predict(X)
+
+
+def test_crf_copies_share_the_lock_only_with_the_tagger(tmp_path):
+    tagger, X = _toy_tagger(tmp_path)
+    shallow, deep = copy.copy(tagger), copy.deepcopy(tagger)
+    assert shallow.crf is tagger.crf and shallow._lock is tagger._lock  # same pycrfsuite Tagger, same lock
+    assert deep.crf is not tagger.crf and deep._lock is not tagger._lock
+    assert deep.predict(X) == shallow.predict(X) == tagger.predict(X)

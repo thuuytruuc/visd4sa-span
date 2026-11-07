@@ -24,6 +24,7 @@ ASPECTS = (
 POLARITIES = ("POSITIVE", "NEGATIVE", "NEUTRAL")
 LABELS = frozenset(f"{a}#{p}" for a in ASPECTS for p in POLARITIES)
 
+_WINDOWS = os.name == "nt"  # module-level, so tests can exercise the Windows paths
 WORD_CHAR = regex.compile(r"[\p{L}\p{M}\p{N}]")
 LETTER = regex.compile(r"\p{L}")
 
@@ -38,10 +39,11 @@ def write_jsonl(path: str | Path, records: list[dict]) -> None:
     even after a crash. A symlink at `path` is written through, and an existing file keeps its permissions."""
     path = Path(path).resolve()  # the real file, so a symlink is kept and the replace stays on its filesystem
     path.parent.mkdir(parents=True, exist_ok=True)
-    _remove_stale_temps(path)
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")  # unique per call, even across threads
     try:
         with open(tmp, "x", encoding="utf-8") as f:  # "x": exclusive; created with the usual umask permissions
+            # "Now" by the clock that stamps files in this folder (a file server's, on network storage).
+            _remove_stale_temps(path, now=os.fstat(f.fileno()).st_mtime)
             for rec in records:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
             f.flush()
@@ -54,20 +56,26 @@ def write_jsonl(path: str | Path, records: list[dict]) -> None:
             _unlink(tmp)
 
 
-def _unlink(path: Path) -> None:
-    """Delete, even a read-only file (copymode can make the temp file read-only; Windows won't delete that)."""
-    os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
-    path.unlink()
-
-
-def _remove_stale_temps(path: Path, max_age: float = 3600) -> None:
+def _remove_stale_temps(path: Path, now: float, max_age: float = 3600) -> None:
     """Delete temp files that writers killed outright (SIGKILL, OOM, preemption) left next to `path`.
-    Only old ones: a younger temp file may belong to a writer that is still running."""
-    cutoff = time.time() - max_age
+    Only old regular files: a younger one may belong to a writer that is still running, and a symlink
+    is not ours (lstat, so its target is never looked at or touched)."""
     for tmp in path.parent.glob(f".{glob.escape(path.name)}.*.tmp"):
         with contextlib.suppress(OSError):  # best effort: another writer may remove it first, or it may be locked
-            if tmp.stat().st_mtime < cutoff:
+            info = tmp.lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_mtime < now - max_age:
                 _unlink(tmp)
+
+
+def _unlink(path: Path) -> None:
+    """Delete a file, even a read-only one on Windows (copymode can make the temp file read-only)."""
+    try:
+        path.unlink()
+    except PermissionError:
+        if not _WINDOWS:
+            raise
+        path.chmod(stat.S_IWRITE)  # Windows refuses to delete read-only files; POSIX never needs this
+        path.unlink()
 
 
 def _replace(src: Path, dst: Path, attempts: int = 10) -> None:
@@ -77,7 +85,7 @@ def _replace(src: Path, dst: Path, attempts: int = 10) -> None:
             os.replace(src, dst)
             return
         except PermissionError:
-            if os.name != "nt" or attempt == attempts - 1:
+            if not _WINDOWS or attempt == attempts - 1:
                 raise
             time.sleep(0.1)
 

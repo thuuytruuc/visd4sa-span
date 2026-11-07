@@ -52,6 +52,12 @@ class CRFTagger:
         del state["_lock"]
         return state
 
+    def __copy__(self) -> "CRFTagger":
+        """A shallow copy shares the pycrfsuite Tagger, so it shares the lock too (copy.deepcopy gets its own)."""
+        copy = type(self).__new__(type(self))
+        copy.__dict__.update(self.__dict__)
+        return copy
+
     def predict(self, X: list[list[dict]]) -> list[list[str]]:
         """Predicted tags, BIO-repaired (an I-X not continuing X becomes B-X)."""
         with self._lock:
