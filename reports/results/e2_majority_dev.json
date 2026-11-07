@@ -1,13 +1,15 @@
 {
   "name": "e2_majority_dev",
-  "time": "2026-11-03T15:11:49+00:00",
-  "commit": "9b1ce290754e4f3d1fe2a6c8223943db4a379c20",
+  "time": "2026-11-07T04:50:24+00:00",
+  "commit": "141e78284a9d1ea313fb1f0399ab77b0826f86b9",
   "config": {
     "seed": 42,
     "C": [
       0.1,
       1,
-      10
+      10,
+      30,
+      100
     ],
     "class_weight": [
       null,
@@ -16,6 +18,7 @@
     "model": "majority",
     "limit": null,
     "selected": {},
+    "selected_on_grid_edge": [],
     "selection": "dev macro-F1 on gold spans",
     "checkpoint": "checkpoints/majority.joblib"
   },
