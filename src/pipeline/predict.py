@@ -74,6 +74,7 @@ def predict_polarity(texts: Sequence[str], spans: Sequence[Sequence], system: Sy
 
 
 def predict_batch(texts: Sequence[str], system: System = "ml", models: MLModels | None = None) -> list[list[list]]:
+    models = _ml_models(system, models)  # once, so both stages use the same models
     return predict_polarity(texts, predict_spans(texts, system, models), system, models)
 
 

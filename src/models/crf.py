@@ -2,6 +2,7 @@
 
 L-BFGS with L1 (c1) and L2 (c2) regularization over the 21 stage-1 tags, at token (syllable) level.
 """
+import threading
 from pathlib import Path
 from typing import Sequence
 
@@ -22,7 +23,11 @@ def featurize(records: Sequence[dict], mode: str = "gold") -> list[list[dict]]:
 
 
 class CRFTagger:
+    """Thread-safe: predict() may be called from several threads (the web demo shares one tagger across
+    sessions), although the underlying pycrfsuite Tagger is not."""
+
     def __init__(self, c1: float = 0.1, c2: float = 0.1, max_iter: int = 200, model_path: str | Path | None = None):
+        self._lock = threading.Lock()
         self.params = {"c1": c1, "c2": c2, "max_iter": max_iter}
         self.model_path = str(model_path) if model_path else None
         self.crf = sklearn_crfsuite.CRF(
@@ -38,7 +43,9 @@ class CRFTagger:
 
     def predict(self, X: list[list[dict]]) -> list[list[str]]:
         """Predicted tags, BIO-repaired (an I-X not continuing X becomes B-X)."""
-        return [repair_bio(list(tags)) for tags in self.crf.predict(X)]
+        with self._lock:
+            tags = self.crf.predict(X)
+        return [repair_bio(list(t)) for t in tags]
 
     @classmethod
     def load(cls, model_path: str | Path) -> "CRFTagger":
@@ -50,7 +57,11 @@ class CRFTagger:
         if not Path(model_path).exists():
             raise FileNotFoundError(model_path)
         tagger = cls.__new__(cls)
+        tagger._lock = threading.Lock()
         tagger.params, tagger.model_path = {}, str(model_path)
         tagger.crf = sklearn_crfsuite.CRF(model_filename=str(model_path))
-        tagger.crf.tagger_  # sklearn-crfsuite opens the pycrfsuite Tagger lazily; open it now
+        # sklearn-crfsuite opens the pycrfsuite Tagger lazily, on first access; force it now.
+        # pycrfsuite raises ValueError on an unreadable file; None would mean nothing was opened.
+        if tagger.crf.tagger_ is None:
+            raise RuntimeError(f"sklearn-crfsuite did not open {model_path}")
         return tagger

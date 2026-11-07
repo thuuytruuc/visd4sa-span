@@ -3,7 +3,6 @@
 Run: streamlit run app/streamlit_app.py
 """
 import sys
-import threading
 import time
 import uuid
 from pathlib import Path
@@ -29,8 +28,7 @@ SYSTEMS = {
 class LoadedSystem(NamedTuple):
     models: pipeline.MLModels
     load_seconds: float
-    version: str  # unique per load, so predictions cached for older models are never reused
-    lock: threading.Lock  # the models are shared by all sessions; crfsuite taggers are not thread-safe
+    version: str  # unique per load: run_prediction's cache key, so older models' predictions are never reused
 
 
 @st.cache_resource(show_spinner="Loading models...")
@@ -44,19 +42,19 @@ def load_system(system: str) -> LoadedSystem:
         raise NotImplementedError("SYS-DL is not trained yet (Phases 6-7).")
     start = time.perf_counter()
     models = pipeline.read_ml()
-    return LoadedSystem(models, time.perf_counter() - start, uuid.uuid4().hex, threading.Lock())
+    return LoadedSystem(models, time.perf_counter() - start, uuid.uuid4().hex)
 
 
-@st.cache_data(show_spinner=False, max_entries=256)
-def run_prediction(text: str, system: str, model_version: str, _loaded: LoadedSystem) -> tuple[list[list], float]:
+@st.cache_data(show_spinner=False, max_entries=256, hash_funcs={LoadedSystem: lambda loaded: loaded.version})
+def run_prediction(text: str, system: str, loaded: LoadedSystem) -> tuple[list[list], float]:
     """Spans and inference time (ms) for one comment, so reruns from other widgets reuse them.
 
-    Keyed on `model_version` too: reloaded models never reuse predictions from the old ones.
+    `loaded` is keyed by its version: reloaded models never reuse predictions from the old ones.
+    The models are shared by all sessions; CRFTagger.predict is thread-safe.
     """
-    with _loaded.lock:
-        start = time.perf_counter()
-        spans = pipeline.predict(text, system=system, models=_loaded.models)
-        return spans, (time.perf_counter() - start) * 1000
+    start = time.perf_counter()
+    spans = pipeline.predict(text, system=system, models=loaded.models)
+    return spans, (time.perf_counter() - start) * 1000
 
 
 @st.cache_data(show_spinner=False, max_entries=4)
@@ -68,7 +66,7 @@ def examples() -> list[dict]:
     """Test examples, reread when test.jsonl appears or changes (keyed on its modification time)."""
     try:
         stamp = TEST_PATH.stat().st_mtime
-    except FileNotFoundError:  # not built yet, or being rewritten right now
+    except FileNotFoundError:  # not built yet
         stamp = None
     return _examples(stamp)
 
@@ -129,7 +127,7 @@ except Exception as err:  # corrupt checkpoint, library version mismatch, ...
     st.stop()
 
 try:
-    spans, elapsed_ms = run_prediction(text, system, loaded.version, loaded)
+    spans, elapsed_ms = run_prediction(text, system, loaded)
 except Exception as err:
     st.error(f"Prediction failed: {type(err).__name__}: {err}")
     st.stop()
