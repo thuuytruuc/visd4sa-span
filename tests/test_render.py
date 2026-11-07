@@ -50,3 +50,11 @@ def test_load_examples_considers_a_repeated_text_once(tmp_path):
     row = {"text": "x" * 50, "spans": [[0, 5, "BATTERY#POSITIVE"], [6, 9, "CAMERA#NEGATIVE"]]}
     path.write_text("\n".join(json.dumps(r) for r in [row, row]), encoding="utf-8")
     assert len(load_examples(path, k=2)) == 1
+
+
+def test_load_examples_skips_a_text_whose_rows_disagree(tmp_path):
+    path = tmp_path / "test.jsonl"
+    a = {"text": "x" * 50, "spans": [[0, 5, "BATTERY#POSITIVE"], [6, 9, "CAMERA#NEGATIVE"]]}
+    b = {"text": "x" * 50, "spans": [[0, 5, "BATTERY#NEGATIVE"], [6, 9, "CAMERA#NEGATIVE"]]}
+    path.write_text("\n".join(json.dumps(r) for r in [a, b]), encoding="utf-8")
+    assert load_examples(path, k=2) == []

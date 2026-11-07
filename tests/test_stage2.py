@@ -57,3 +57,12 @@ def test_predict_ml_end_to_end():
     # a caller that owns the models (the web demo) gets the same output
     from src.pipeline.predict import read_ml
     assert predict(text, models=read_ml()) == out
+
+
+def test_predict_rejects_models_of_the_wrong_kind():
+    from src.pipeline.predict import predict, predict_spans
+
+    with pytest.raises(TypeError):
+        predict_spans(["Pin trâu."], models=("crf", "lr"))  # checked before any checkpoint is read
+    with pytest.raises(NotImplementedError):
+        predict("Pin trâu.", system="dl")

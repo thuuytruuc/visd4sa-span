@@ -19,7 +19,7 @@ POLARITY_COLORS = {
     "NEUTRAL": ("rgba(230, 160, 20, 0.25)", "#b7791f"),
 }
 UNKNOWN_COLORS = ("rgba(128, 128, 128, 0.22)", "#6c757d")
-# Column order of summary_rows() tables.
+# Keys of summary_rows() rows, in table column order.
 SUMMARY_COLUMNS = ["aspect", "polarity", "excerpt", "start", "end"]
 
 
@@ -71,11 +71,8 @@ def legend_html() -> str:
 
 def summary_rows(text: str, spans: Sequence[Sequence]) -> list[dict]:
     """One row per span, in text order: aspect -> polarity -> excerpt."""
-    rows = []
-    for s, e, label in clean_spans(text, spans):
-        aspect, polarity = split_label(label)
-        rows.append({"aspect": aspect, "polarity": polarity, "excerpt": text[s:e], "start": s, "end": e})
-    return rows
+    return [dict(zip(SUMMARY_COLUMNS, (*split_label(label), text[s:e], s, e)))
+            for s, e, label in clean_spans(text, spans)]
 
 
 def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len: int = 220) -> list[dict]:
@@ -83,16 +80,21 @@ def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len
 
     Read at runtime: the dataset has no license, so no comment is copied into the repo (spec §3.1).
     Gold is the `spans` field (validated, P3-snapped) that evaluation uses. Deterministic for a given file.
-    A repeated text is considered once (the app finds an example's gold by its text). Returns [] if the file is missing.
+    The app finds an example's gold by its text, so a repeated text is considered once, and not at all if
+    its rows disagree (evaluation scores every row; the demo could show only one). Returns [] if the file is missing.
     """
-    if not Path(path).exists():
+    try:
+        rows = load_jsonl(path)
+    except FileNotFoundError:  # not built yet, or being rewritten right now
         return []
-    candidates, texts = [], set()
-    for row in load_jsonl(path):
-        text, spans = row["text"], row["spans"]
-        if min_len <= len(text) <= max_len and 2 <= len(spans) <= 5 and text not in texts:
-            texts.add(text)
-            candidates.append({"text": text, "labels": clean_spans(text, spans)})
+    golds: dict[str, list] = {}  # text -> sorted gold spans of each of its rows, in file order of first occurrence
+    for row in rows:
+        golds.setdefault(row["text"], []).append(sorted(tuple(span) for span in row["spans"]))
+    candidates = [
+        {"text": text, "labels": clean_spans(text, spans[0])}
+        for text, spans in golds.items()
+        if min_len <= len(text) <= max_len and 2 <= len(spans[0]) <= 5 and all(s == spans[0] for s in spans)
+    ]
     coverage = [_coverage(ex) for ex in candidates]
     chosen, seen = [], set()
     for _ in range(min(k, len(candidates))):

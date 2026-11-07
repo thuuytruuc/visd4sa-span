@@ -42,10 +42,15 @@ class CRFTagger:
 
     @classmethod
     def load(cls, model_path: str | Path) -> "CRFTagger":
-        """Load a model written by fit() with `model_path` set."""
+        """Load a model written by fit() with `model_path` set.
+
+        The model file is opened here, not on the first predict(): a corrupt file fails at load time
+        and load time includes the read.
+        """
         if not Path(model_path).exists():
             raise FileNotFoundError(model_path)
         tagger = cls.__new__(cls)
         tagger.params, tagger.model_path = {}, str(model_path)
         tagger.crf = sklearn_crfsuite.CRF(model_filename=str(model_path))
+        tagger.crf.tagger_  # sklearn-crfsuite opens the pycrfsuite Tagger lazily; open it now
         return tagger
