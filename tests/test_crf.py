@@ -1,4 +1,6 @@
 """CRF features (R1) and the CRF wrapper on a toy corpus."""
+import pytest
+
 from src.data.to_bio import bio_to_spans, spans_to_bio
 from src.data.tokenize import tokenize
 from src.features.crf_features import sent_features, shape
@@ -40,3 +42,10 @@ def test_crf_learns_toy_task(tmp_path):
     tokens = tokenize("camera đẹp lắm")
     tags = tagger.predict([sent_features([t.text for t in tokens], [(t.start, t.end) for t in tokens])])[0]
     assert bio_to_spans(tokens, tags) == [(0, 10, "CAMERA")]
+
+
+def test_crf_load_fails_on_a_corrupt_file(tmp_path):
+    path = tmp_path / "corrupt.crfsuite"
+    path.write_bytes(b"not a crfsuite model")
+    with pytest.raises(Exception):
+        CRFTagger.load(path)  # at load time, not on the first predict()
