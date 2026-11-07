@@ -4,8 +4,11 @@ Offsets always refer to the raw text (Q-4); nothing here normalizes the text its
 """
 import json
 import os
+import shutil
 import statistics
+import time
 import unicodedata
+import uuid
 from collections import Counter
 from pathlib import Path
 
@@ -28,17 +31,34 @@ def load_jsonl(path: str | Path) -> list[dict]:
 
 
 def write_jsonl(path: str | Path, records: list[dict]) -> None:
-    """Write atomically: readers (the running web demo) see the old file or the new one, never a partial one."""
-    path = Path(path)
+    """Write atomically: readers (the running web demo) see the old file or the new one, never a partial one,
+    even after a crash. A symlink at `path` is written through, and an existing file keeps its permissions."""
+    path = Path(path).resolve()  # the real file, so a symlink is kept and the replace stays on its filesystem
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")  # unique per call, even across threads
     try:
-        with open(tmp, "w", encoding="utf-8") as f:
+        with open(tmp, "x", encoding="utf-8") as f:  # "x": exclusive; created with the usual umask permissions
             for rec in records:
                 f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        os.replace(tmp, path)
+            f.flush()
+            os.fsync(f.fileno())  # data on disk before the rename, so a crash can't leave an empty file
+        if path.exists():
+            shutil.copymode(path, tmp)
+        _replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
+
+
+def _replace(src: Path, dst: Path, attempts: int = 10) -> None:
+    """os.replace, retried on Windows, where it fails while another process (the demo) has `dst` open."""
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if os.name != "nt" or attempt == attempts - 1:
+                raise
+            time.sleep(0.1)
 
 
 def is_word_char(ch: str) -> bool:

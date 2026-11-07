@@ -1,4 +1,8 @@
 """CRF features (R1) and the CRF wrapper on a toy corpus."""
+import pickle
+import threading
+import time
+
 import pytest
 
 from src.data.to_bio import bio_to_spans, spans_to_bio
@@ -51,18 +55,45 @@ def test_crf_load_fails_on_a_corrupt_file(tmp_path):
         CRFTagger.load(path)  # at load time, not on the first predict()
 
 
-def test_crf_predict_is_thread_safe(tmp_path):
-    from concurrent.futures import ThreadPoolExecutor
-
-    texts = ["pin trâu lắm", "camera đẹp quá"] * 10
+def _toy_tagger(tmp_path) -> tuple[CRFTagger, list[list[dict]]]:
     X, y = [], []
-    for text in texts:
+    for text in ["pin trâu lắm", "camera đẹp quá"] * 10:
         tokens = tokenize(text)
         X.append(sent_features([t.text for t in tokens], [(t.start, t.end) for t in tokens]))
         y.append(["B-X", "I-X", "O"])
     path = tmp_path / "toy.crfsuite"
     CRFTagger(c1=0.0, c2=0.01, max_iter=20, model_path=path).fit(X, y)
-    tagger = CRFTagger.load(path)
+    return CRFTagger.load(path), X
+
+
+def test_crf_predict_is_thread_safe(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    tagger, X = _toy_tagger(tmp_path)
     expected = tagger.predict(X)
+    real, state = tagger.crf.tagger_, {"active": 0, "overlaps": 0}
+    guard = threading.Lock()
+
+    class SlowTagger:  # widens the race window, so calls that overlap are caught every time
+        def tag(self, xseq):
+            with guard:
+                state["active"] += 1
+                state["overlaps"] += state["active"] > 1
+            time.sleep(0.001)
+            try:
+                return real.tag(xseq)
+            finally:
+                with guard:
+                    state["active"] -= 1
+
+    tagger.crf._tagger = SlowTagger()  # what sklearn-crfsuite's predict() calls, once per sequence
     with ThreadPoolExecutor(8) as pool:
-        assert all(out == expected for out in pool.map(lambda _: tagger.predict(X), range(64)))
+        outputs = list(pool.map(lambda _: tagger.predict(X), range(16)))
+    assert state["overlaps"] == 0  # never two pycrfsuite calls at once
+    assert all(out == expected for out in outputs)
+
+
+def test_crf_tagger_pickles(tmp_path):
+    tagger, X = _toy_tagger(tmp_path)
+    copy = pickle.loads(pickle.dumps(tagger))  # a process pool or copy.deepcopy does this
+    assert copy.predict(X) == tagger.predict(X)

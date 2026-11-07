@@ -41,6 +41,16 @@ class CRFTagger:
         self.crf.fit(X, y)
         return self
 
+    def __getstate__(self) -> dict:
+        """Picklable (process pools, copy.deepcopy): the lock is dropped and recreated by __setstate__."""
+        state = self.__dict__.copy()
+        del state["_lock"]
+        return state
+
+    def __setstate__(self, state: dict) -> None:
+        self.__dict__.update(state)
+        self._lock = threading.Lock()
+
     def predict(self, X: list[list[dict]]) -> list[list[str]]:
         """Predicted tags, BIO-repaired (an I-X not continuing X becomes B-X)."""
         with self._lock:
@@ -57,9 +67,8 @@ class CRFTagger:
         if not Path(model_path).exists():
             raise FileNotFoundError(model_path)
         tagger = cls.__new__(cls)
-        tagger._lock = threading.Lock()
-        tagger.params, tagger.model_path = {}, str(model_path)
-        tagger.crf = sklearn_crfsuite.CRF(model_filename=str(model_path))
+        tagger.__setstate__(
+            {"params": {}, "model_path": str(model_path), "crf": sklearn_crfsuite.CRF(model_filename=str(model_path))})
         # sklearn-crfsuite opens the pycrfsuite Tagger lazily, on first access; force it now.
         # pycrfsuite raises ValueError on an unreadable file; None would mean nothing was opened.
         if tagger.crf.tagger_ is None:
