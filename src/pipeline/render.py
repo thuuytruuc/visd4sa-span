@@ -19,6 +19,8 @@ POLARITY_COLORS = {
     "NEUTRAL": ("rgba(230, 160, 20, 0.25)", "#b7791f"),
 }
 UNKNOWN_COLORS = ("rgba(128, 128, 128, 0.22)", "#6c757d")
+# Column order of summary_rows() tables.
+SUMMARY_COLUMNS = ["aspect", "polarity", "excerpt", "start", "end"]
 
 
 def split_label(label: str) -> tuple[str, str]:
@@ -69,11 +71,11 @@ def legend_html() -> str:
 
 def summary_rows(text: str, spans: Sequence[Sequence]) -> list[dict]:
     """One row per span, in text order: aspect -> polarity -> excerpt."""
-    return [
-        {"aspect": split_label(label)[0], "polarity": split_label(label)[1], "excerpt": text[s:e],
-         "start": s, "end": e}
-        for s, e, label in clean_spans(text, spans)
-    ]
+    rows = []
+    for s, e, label in clean_spans(text, spans):
+        aspect, polarity = split_label(label)
+        rows.append({"aspect": aspect, "polarity": polarity, "excerpt": text[s:e], "start": s, "end": e})
+    return rows
 
 
 def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len: int = 220) -> list[dict]:
@@ -81,29 +83,24 @@ def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len
 
     Read at runtime: the dataset has no license, so no comment is copied into the repo (spec §3.1).
     Gold is the `spans` field (validated, P3-snapped) that evaluation uses. Deterministic for a given file.
-    Returns [] if the file is missing.
+    A repeated text is considered once (the app finds an example's gold by its text). Returns [] if the file is missing.
     """
     if not Path(path).exists():
         return []
-    candidates = []
+    candidates, texts = [], set()
     for row in load_jsonl(path):
         text, spans = row["text"], row["spans"]
-        if min_len <= len(text) <= max_len and 2 <= len(spans) <= 5:
+        if min_len <= len(text) <= max_len and 2 <= len(spans) <= 5 and text not in texts:
+            texts.add(text)
             candidates.append({"text": text, "labels": clean_spans(text, spans)})
+    coverage = [_coverage(ex) for ex in candidates]
     chosen, seen = [], set()
-    for _ in range(k):
-        best, best_gain = None, -1
-        for ex in candidates:
-            if ex in chosen:
-                continue
-            gain = len(_coverage(ex) - seen)
-            if gain > best_gain:
-                best, best_gain = ex, gain
-        if best is None:
-            break
+    for _ in range(min(k, len(candidates))):
+        best = max((i for i in range(len(candidates)) if i not in chosen),
+                   key=lambda i: len(coverage[i] - seen))  # max() keeps the first on ties: file order
         chosen.append(best)
-        seen |= _coverage(best)
-    return chosen
+        seen |= coverage[best]
+    return [candidates[i] for i in chosen]
 
 
 def _coverage(example: dict) -> set[str]:

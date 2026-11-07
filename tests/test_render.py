@@ -43,3 +43,10 @@ def test_load_examples_covers_labels(tmp_path):
     exs = load_examples(path, k=2)
     assert [e["text"][0] for e in exs] == ["y", "x"]
     assert load_examples(tmp_path / "missing.jsonl") == []
+
+
+def test_load_examples_considers_a_repeated_text_once(tmp_path):
+    path = tmp_path / "test.jsonl"
+    row = {"text": "x" * 50, "spans": [[0, 5, "BATTERY#POSITIVE"], [6, 9, "CAMERA#NEGATIVE"]]}
+    path.write_text("\n".join(json.dumps(r) for r in [row, row]), encoding="utf-8")
+    assert len(load_examples(path, k=2)) == 1

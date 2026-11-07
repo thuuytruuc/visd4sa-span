@@ -13,7 +13,9 @@ if str(ROOT) not in sys.path:
 import streamlit as st  # noqa: E402
 
 from src.pipeline import predict as pipeline  # noqa: E402
-from src.pipeline.render import highlight_html, legend_html, load_examples, summary_rows  # noqa: E402
+from src.pipeline.render import (  # noqa: E402
+    SUMMARY_COLUMNS, TEST_PATH, highlight_html, legend_html, load_examples, summary_rows,
+)
 
 SYSTEMS = {
     "SYS-ML: CRF + TF-IDF/LR": "ml",
@@ -22,30 +24,41 @@ SYSTEMS = {
 
 
 @st.cache_resource(show_spinner="Loading models...")
-def load_system(system: str) -> float:
-    """Load a system's models once per server process; returns the load time in seconds.
+def load_system(system: str) -> tuple[tuple, float]:
+    """Read a system's models once per server process; returns (models, load time in seconds).
 
-    Streamlit's cache decides the lifetime: the pipeline's own lru_cache is cleared first, so
-    "Clear cache" really reloads the checkpoints and the reported load time is real.
+    This cache owns the models and they are passed to predict(), so "Clear cache" really rereads
+    the checkpoints and the pipeline's own process-wide cache is never touched.
     """
-    start = time.perf_counter()
-    if system == "ml":
-        pipeline.load_ml.cache_clear()
-        pipeline.load_ml()
-    else:
+    if system != "ml":
         raise NotImplementedError("SYS-DL is not trained yet (Phases 6-7).")
-    return time.perf_counter() - start
+    start = time.perf_counter()
+    models = pipeline.read_ml()
+    return models, time.perf_counter() - start
+
+
+@st.cache_data(show_spinner=False, max_entries=256)
+def run_prediction(text: str, system: str, _models: tuple) -> tuple[list[list], float]:
+    """Spans and inference time (ms) for one comment, so reruns from other widgets reuse them."""
+    start = time.perf_counter()
+    spans = pipeline.predict(text, system=system, models=_models)
+    return spans, (time.perf_counter() - start) * 1000
 
 
 @st.cache_data(show_spinner=False)
-def examples() -> list[dict]:
+def _examples(stamp: float | None) -> list[dict]:
     return load_examples()
 
 
+def examples() -> list[dict]:
+    """Test examples, reread when test.jsonl appears or changes (keyed on its modification time)."""
+    return _examples(TEST_PATH.stat().st_mtime if TEST_PATH.exists() else None)
+
+
 def use_example() -> None:
-    choice = st.session_state.example
-    if choice is not None:
-        st.session_state.text = examples()[choice]["text"]
+    choice, exs = st.session_state.example, examples()
+    if choice is not None and choice < len(exs):
+        st.session_state.text = exs[choice]["text"]
 
 
 def text_edited() -> None:
@@ -86,17 +99,22 @@ if not text.strip():
     st.stop()
 
 try:
-    load_seconds = load_system(system)
+    models, load_seconds = load_system(system)
 except NotImplementedError as err:
     st.warning(f"{system_name} is not available yet: {err} Choose SYS-ML.")
     st.stop()
 except FileNotFoundError as err:
     st.error(f"Missing checkpoint: {err}. Train the models first (see README).")
     st.stop()
+except Exception as err:  # corrupt checkpoint, library version mismatch, ...
+    st.error(f"Could not load {system_name}: {type(err).__name__}: {err}. Retrain the models (see README).")
+    st.stop()
 
-start = time.perf_counter()
-spans = pipeline.predict(text, system=system)
-elapsed_ms = (time.perf_counter() - start) * 1000
+try:
+    spans, elapsed_ms = run_prediction(text, system, models)
+except Exception as err:
+    st.error(f"Prediction failed: {type(err).__name__}: {err}")
+    st.stop()
 
 rows = summary_rows(text, spans)
 
@@ -111,8 +129,7 @@ if len(rows) < len(spans):
                "(see raw output).")
 
 if rows:
-    st.dataframe(rows, column_order=["aspect", "polarity", "excerpt", "start", "end"],
-                 hide_index=True)
+    st.dataframe(rows, column_order=SUMMARY_COLUMNS, hide_index=True)
 else:
     st.caption("No opinion spans found.")
 
@@ -120,8 +137,7 @@ gold = next((ex["labels"] for ex in exs if ex["text"] == text), None)
 if show_gold and gold is not None:
     st.subheader("Gold labels")
     st.html(highlight_html(text, gold))
-    st.dataframe(summary_rows(text, gold), column_order=["aspect", "polarity", "excerpt", "start", "end"],
-                 hide_index=True)
+    st.dataframe(summary_rows(text, gold), column_order=SUMMARY_COLUMNS, hide_index=True)
 
 with st.expander("Raw output (dataset format)"):
     st.json(spans)

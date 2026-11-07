@@ -54,3 +54,6 @@ def test_predict_ml_end_to_end():
     oracle = predict_polarity([text], [[(0, 8, "BATTERY")]])[0]
     assert len(oracle) == 1 and oracle[0][:2] == [0, 8] and oracle[0][2].startswith("BATTERY#")
     assert predict("") == []
+    # a caller that owns the models (the web demo) gets the same output
+    from src.pipeline.predict import read_ml
+    assert predict(text, models=read_ml()) == out
