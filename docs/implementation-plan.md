@@ -290,6 +290,14 @@ Notes:
 
 **Done when:** `streamlit run app/streamlit_app.py` works on localhost with SYS-ML.
 
+### Results (07/11)
+Status: done. `streamlit run app/streamlit_app.py` serves the demo on `localhost:8501` with SYS-ML; checked in a browser.
+- Helpers live in `src/pipeline/render.py` (unit-tested in `tests/test_render.py`), so the app itself is thin and calls the same `predict()` as `06_evaluate.py`.
+- Examples: 6 test comments of 40–220 characters with 2–5 spans, picked greedily in file order to cover all 10 aspects and 3 polarities. They are read from `data/raw/test.jsonl` at runtime; no comment is stored in the repo. For an example the app also shows its gold spans under the prediction.
+- All comment text and labels go through `html.escape` before rendering (a typed `<script>` shows as text). Overlapping or out-of-range spans are clipped or dropped for display only.
+- Timing: CRF + LR load once via `@st.cache_resource` (≈0.3 s); inference ≈5–20 ms per comment on the M2.
+- SYS-DL is listed in the selector and shows a "not available yet" notice until Phases 6–7. `pytest`: 56 passed.
+
 ## Phase 6: SYS-DL stage 1, PhoBERT token classification (Sun 08/11 – Mon 09/11)
 Write and debug the code on the laptop CPU (`--limit 200`, 1 epoch); run the full training on EzyCloudX (Phase 1b).
 
