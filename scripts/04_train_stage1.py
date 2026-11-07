@@ -22,7 +22,7 @@ from src.data.to_bio import bio_to_spans  # noqa: E402
 from src.data.tokenize import Token  # noqa: E402
 from src.data.validate import load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
-from src.utils import ROOT, save_run  # noqa: E402
+from src.utils import ROOT, grid_edges, save_run  # noqa: E402
 
 PROCESSED = ROOT / "data" / "processed"
 CHECKPOINTS = ROOT / "checkpoints"
@@ -89,6 +89,7 @@ def run_crf(config: dict, args) -> None:
     path = save_run(
         name,
         {**config, "model": "crf", "limit": args.limit, "selected": {"c1": best["c1"], "c2": best["c2"]},
+         "selected_on_grid_edge": grid_edges({"c1": best["c1"], "c2": best["c2"]}, config),
          "selection": "dev exact micro-F1, inference-mode tokens", "checkpoint": str(out_path.relative_to(ROOT))},
         {"grid": grid, "dev": scores},
     )

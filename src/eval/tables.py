@@ -64,5 +64,5 @@ def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path:
         ax.set_title(title)
     fig.tight_layout()
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path)
+    fig.savefig(path, metadata={"CreationDate": None})  # no timestamp, so reruns give identical bytes
     plt.close(fig)

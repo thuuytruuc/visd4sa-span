@@ -17,11 +17,15 @@ def make_majority() -> Pipeline:
     return Pipeline([("features", make_features()), ("clf", DummyClassifier(strategy="most_frequent"))])
 
 
+MAX_ITER = 5000
+
+
+def make_lr_classifier(C: float = 1.0, class_weight: str | None = None, seed: int = 42) -> LogisticRegression:
+    return LogisticRegression(C=C, class_weight=class_weight, max_iter=MAX_ITER, random_state=seed)
+
+
 def make_lr(C: float = 1.0, class_weight: str | None = None, seed: int = 42) -> Pipeline:
-    return Pipeline([
-        ("features", make_features()),
-        ("clf", LogisticRegression(C=C, class_weight=class_weight, max_iter=5000, random_state=seed)),
-    ])
+    return Pipeline([("features", make_features()), ("clf", make_lr_classifier(C, class_weight, seed))])
 
 
 def save(model: Pipeline, path: str | Path) -> None:

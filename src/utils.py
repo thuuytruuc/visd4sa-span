@@ -37,10 +37,28 @@ def set_seed(seed: int) -> None:
 
 
 def git_commit() -> str:
+    """HEAD, with a "-dirty" suffix when code or configs differ from it (generated reports/ are not counted)."""
     try:
-        return subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
+        changes = subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!reports"], cwd=ROOT, text=True)
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
+    return f"{head}-dirty" if changes.strip() else head
+
+
+def grid_edges(selected: dict, grid: dict) -> list[str]:
+    """Names of selected hyperparameters that sit on the min or max of a numeric grid axis (> 2 values)."""
+    edges = []
+    for name, value in selected.items():
+        axis = grid.get(name)
+        if not isinstance(value, (int, float)) or not isinstance(axis, list) or len(axis) < 3:
+            continue
+        numeric = [v for v in axis if isinstance(v, (int, float))]
+        if value in (min(numeric), max(numeric)):
+            edges.append(name)
+    if edges:
+        print(f"WARNING: selected {', '.join(f'{n}={selected[n]}' for n in edges)} is on the edge of the grid")
+    return edges
 
 
 def save_run(name: str, config: dict, metrics: dict) -> Path:

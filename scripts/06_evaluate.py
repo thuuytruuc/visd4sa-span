@@ -123,7 +123,14 @@ def main() -> None:
     )
     grid_path = RESULTS_DIR / "e2_lr_dev.json"
     if args.system == "ml" and args.split == "dev" and grid_path.exists():
-        grid = json.loads(grid_path.read_text())["metrics"]["grid"]
+        run = json.loads(grid_path.read_text())
+        from src.models import linear
+
+        clf = linear.load(CHECKPOINTS / "lr.joblib").named_steps["clf"].get_params()
+        if any(clf[k] != v for k, v in run["config"]["selected"].items()):
+            sys.exit(f"{grid_path.relative_to(ROOT)} selected {run['config']['selected']}, but checkpoints/lr.joblib "
+                     f"has C={clf['C']}, class_weight={clf['class_weight']}; retrain stage 2 so E6 matches the model")
+        grid = run["metrics"]["grid"]
         write_table(
             [{"C": g["C"], "class weight": g["class_weight"] or "none", "accuracy": g["accuracy"],
               "macro F1": g["macro_f1"], "NEUTRAL R": g["neutral_recall"], "NEUTRAL F1": g["neutral_f1"]}

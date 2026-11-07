@@ -256,23 +256,9 @@ Notes:
 **Done when:** `python scripts/06_evaluate.py --system ml --split dev` produces the E1, E2, E6 and E7 numbers for SYS-ML. At that point the project has one complete system.
 
 ### Results (03/11)
-Status: done; SYS-ML is complete end to end. Commands: `05_train_stage2.py --model majority|lr --config configs/lr.yaml` (LR grid of 10 configs ≈3 min), then `06_evaluate.py --system ml --split dev` (≈6 s for 1,112 comments). `pytest`: 51 passed.
+Status: done; SYS-ML is complete end to end. Commands: `05_train_stage2.py --model majority|lr --config configs/lr.yaml` (LR grid of 10 configs ≈1.5 min; the TF-IDF features are fit once and shared), then `06_evaluate.py --system ml --split dev` (≈6 s for 1,112 comments). `pytest`: 51 passed.
 
-**E2 and E6 (dev, 3,582 gold spans).** Selected by macro-F1: C = 10, no class weight → `checkpoints/lr.joblib`.
-
-| C | class weight | accuracy | macro-F1 | NEUTRAL recall |
-|---|---|---|---|---|
-| 0.1 | none | 0.8841 | 0.7501 | 0.3304 |
-| 0.1 | balanced | 0.8490 | 0.7574 | 0.7411 |
-| 1 | none | 0.9054 | 0.8094 | 0.5000 |
-| 1 | balanced | 0.8800 | 0.7861 | 0.7009 |
-| **10** | **none** | **0.9104** | **0.8154** | 0.5491 |
-| 10 | balanced | 0.9015 | 0.8101 | 0.6518 |
-| 30 | none | 0.9098 | 0.8120 | 0.5536 |
-| 30 | balanced | 0.9023 | 0.8074 | 0.6295 |
-| 100 | none | 0.9079 | 0.8141 | 0.5714 |
-| 100 | balanced | 0.8995 | 0.8036 | 0.6071 |
-| Majority (POSITIVE) | | 0.6410 | 0.2604 | 0 |
+**E2 and E6 (dev, 3,582 gold spans).** Selected by macro-F1: C = 10, no class weight → `checkpoints/lr.joblib`. The numbers are generated, not copied here: the 10-config grid (accuracy, macro-F1, NEUTRAL recall and F1) is `reports/tables/dev_ml_e6_class_weight.{csv,tex}`; E2 against the majority baseline is `reports/tables/dev_ml_stage2.{csv,tex}`; per-config lbfgs iterations and convergence are in `reports/results/e2_lr_dev.json` (all 10 converge, far below `max_iter` 5000).
 
 Per class for the selected LR: POSITIVE F1 0.945, NEGATIVE 0.894, NEUTRAL 0.607 (P 0.680, R 0.549).
 
@@ -288,10 +274,10 @@ Per class for the selected LR: POSITIVE F1 0.945, NEGATIVE 0.894, NEUTRAL 0.607 
 | Paper, aspect-polarity, exact (**test**) | 0.6178 | 0.6299 | 0.6238 | 0.4570 |
 
 Notes:
-- **E6:** `balanced` always raises NEUTRAL recall (+41 points at C = 0.1, shrinking to +4 at C = 100) but lowers accuracy, and raises macro-F1 only at C = 0.1. With the selected C = 10 it trades 0.005 macro-F1 for +0.10 NEUTRAL recall.
+- **E6:** `balanced` always raises NEUTRAL recall, by less as C grows, but lowers accuracy, and raises macro-F1 only at the smallest C. At the selected C = 10 it trades a little macro-F1 for clearly higher NEUTRAL recall (see the E6 table).
 - **E7:** stage 1 is the bottleneck. Stage 2 alone loses 9 points (oracle 0.91); the pipeline loses 36 more, almost all from exact span boundaries (pipeline partial is 0.755).
 - **Aspect confusion** (`reports/figures/dev_ml_confusion_aspect.pdf`): wrong-aspect pairs are rare; most errors are missed gold spans (NO_SPAN column, most for GENERAL 168 and PERFORMANCE 126) and, less often, extra predictions (238, mostly GENERAL).
-- **Grid extended to C ∈ {30, 100}** because C = 10 sat on the edge. Both are slightly worse (macro-F1 0.8120 and 0.8141), so C = 10 stays.
+- **Grid extended to C ∈ {30, 100}** because C = 10 sat on the edge. Neither beats C = 10, so it stays, but unlike the CRF's c2 this is not a clear interior optimum: macro-F1 is flat across C = 10–100 and rises again from 30 to 100, so C = 100 is itself on the new edge. The gaps are about the size of numerical noise (fitting C = 100 on the same features in a different sparse layout moved its macro-F1 by 0.001). Read it as a plateau for C ≥ 10, not a tuned optimum. Training runs now record `selected_on_grid_edge` and stamp `-dirty` commits.
 - Outputs: `reports/results/eval_ml_dev.json`, `e2_{majority,lr}_dev.json`; tables `reports/tables/dev_ml_*.{csv,tex}` (booktabs; floats as percentages); figures `reports/figures/dev_ml_confusion_{aspect,polarity}.pdf`; predictions (offsets only, git-ignored) `checkpoints/predictions/ml_dev.jsonl`. `--split test` refuses to run without `--confirm-test`.
 
 ## Phase 5: Demo v1 with SYS-ML (Sat 07/11)
