@@ -3,13 +3,14 @@
 Kept out of app/ so they can be unit-tested without Streamlit.
 """
 import html
-import json
 from pathlib import Path
 from typing import Sequence
 
+from src.data.validate import load_jsonl
 from src.utils import ROOT
 
-TEST_PATH = ROOT / "data" / "raw" / "test.jsonl"
+# The same file and field 06_evaluate.py scores against, so the demo's gold matches the reported gold.
+TEST_PATH = ROOT / "data" / "processed" / "test.jsonl"
 
 # Background (translucent, readable on light and dark themes) and badge colour per polarity.
 POLARITY_COLORS = {
@@ -79,17 +80,16 @@ def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len
     """Pick k short test comments greedily, in file order, to cover as many aspects, polarities and labels as possible.
 
     Read at runtime: the dataset has no license, so no comment is copied into the repo (spec §3.1).
-    Deterministic for a given file. Returns [] if the file is missing.
+    Gold is the `spans` field (validated, P3-snapped) that evaluation uses. Deterministic for a given file.
+    Returns [] if the file is missing.
     """
     if not Path(path).exists():
         return []
     candidates = []
-    with open(path, encoding="utf-8") as f:
-        for line in f:
-            row = json.loads(line)
-            text, labels = row["text"], row.get("labels", [])
-            if min_len <= len(text) <= max_len and 2 <= len(labels) <= 5:
-                candidates.append({"text": text, "labels": clean_spans(text, labels)})
+    for row in load_jsonl(path):
+        text, spans = row["text"], row["spans"]
+        if min_len <= len(text) <= max_len and 2 <= len(spans) <= 5:
+            candidates.append({"text": text, "labels": clean_spans(text, spans)})
     chosen, seen = [], set()
     for _ in range(k):
         best, best_gain = None, -1

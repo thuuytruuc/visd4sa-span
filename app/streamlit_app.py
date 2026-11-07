@@ -23,9 +23,14 @@ SYSTEMS = {
 
 @st.cache_resource(show_spinner="Loading models...")
 def load_system(system: str) -> float:
-    """Load a system's models once per server process; returns the load time in seconds."""
+    """Load a system's models once per server process; returns the load time in seconds.
+
+    Streamlit's cache decides the lifetime: the pipeline's own lru_cache is cleared first, so
+    "Clear cache" really reloads the checkpoints and the reported load time is real.
+    """
     start = time.perf_counter()
     if system == "ml":
+        pipeline.load_ml.cache_clear()
         pipeline.load_ml()
     else:
         raise NotImplementedError("SYS-DL is not trained yet (Phases 6-7).")
@@ -43,6 +48,11 @@ def use_example() -> None:
         st.session_state.text = examples()[choice]["text"]
 
 
+def text_edited() -> None:
+    """Typing in the box deselects the example, so picking the same example again restores it."""
+    st.session_state.example = None
+
+
 st.set_page_config(page_title="ViSD4SA-Span", layout="wide")
 st.title("ViSD4SA-Span demo")
 st.caption("Aspect-based opinion span detection for Vietnamese phone reviews. "
@@ -52,7 +62,7 @@ with st.sidebar:
     system_name = st.radio("System", list(SYSTEMS))
     system = SYSTEMS[system_name]
     show_gold = st.checkbox("Show gold labels for test examples", value=True)
-    st.markdown(legend_html(), unsafe_allow_html=True)
+    st.html(legend_html())
 
 exs = examples()
 if exs:
@@ -66,9 +76,10 @@ if exs:
         placeholder="Pick an example or type your own below",
     )
 else:
-    st.caption("No examples: `data/raw/test.jsonl` not found (run `bash scripts/00_download_data.sh`).")
+    st.caption("No examples: `data/processed/test.jsonl` not found (run scripts 00–03, see README).")
 
-text = st.text_area("Comment", key="text", height=120, placeholder="Nhập bình luận về điện thoại...")
+text = st.text_area("Comment", key="text", height=120, on_change=text_edited,
+                    placeholder="Nhập bình luận về điện thoại...")
 
 if not text.strip():
     st.info("Enter a comment or pick an example.")
@@ -87,14 +98,18 @@ start = time.perf_counter()
 spans = pipeline.predict(text, system=system)
 elapsed_ms = (time.perf_counter() - start) * 1000
 
+rows = summary_rows(text, spans)
+
 st.subheader("Prediction")
-st.markdown(highlight_html(text, spans), unsafe_allow_html=True)
+st.html(highlight_html(text, spans))
 c1, c2, c3 = st.columns(3)
-c1.metric("Spans", len(spans))
+c1.metric("Spans", len(rows))
 c2.metric("Inference time", f"{elapsed_ms:.1f} ms")
 c3.metric("Model load (once)", f"{load_seconds:.2f} s")
+if len(rows) < len(spans):
+    st.caption(f"{len(spans) - len(rows)} predicted span(s) not shown: empty, out of range or overlapping "
+               "(see raw output).")
 
-rows = summary_rows(text, spans)
 if rows:
     st.dataframe(rows, column_order=["aspect", "polarity", "excerpt", "start", "end"],
                  hide_index=True)
@@ -104,7 +119,7 @@ else:
 gold = next((ex["labels"] for ex in exs if ex["text"] == text), None)
 if show_gold and gold is not None:
     st.subheader("Gold labels")
-    st.markdown(highlight_html(text, gold), unsafe_allow_html=True)
+    st.html(highlight_html(text, gold))
     st.dataframe(summary_rows(text, gold), column_order=["aspect", "polarity", "excerpt", "start", "end"],
                  hide_index=True)
 

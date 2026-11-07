@@ -282,7 +282,7 @@ Notes:
 
 ## Phase 5: Demo v1 with SYS-ML (Sat 07/11)
 - `app/streamlit_app.py`:
-  - a text area, plus 5–8 example comments **loaded at runtime** from `data/raw/test.jsonl` (no data copied into the repo)
+  - a text area, plus 5–8 example comments **loaded at runtime** from `data/processed/test.jsonl` (no data copied into the repo)
   - a system selector
   - the comment shown as HTML with spans coloured by polarity and an aspect badge on each; escape the text before inserting it
   - a summary table (aspect → polarity → excerpt) and timing via `time.perf_counter()`
@@ -293,8 +293,8 @@ Notes:
 ### Results (07/11)
 Status: done. `streamlit run app/streamlit_app.py` serves the demo on `localhost:8501` with SYS-ML; checked in a browser.
 - Helpers live in `src/pipeline/render.py` (unit-tested in `tests/test_render.py`), so the app itself is thin and calls the same `predict()` as `06_evaluate.py`.
-- Examples: 6 test comments of 40–220 characters with 2–5 spans, picked greedily in file order to cover all 10 aspects and 3 polarities. They are read from `data/raw/test.jsonl` at runtime; no comment is stored in the repo. For an example the app also shows its gold spans under the prediction.
-- All comment text and labels go through `html.escape` before rendering (a typed `<script>` shows as text). Overlapping or out-of-range spans are clipped or dropped for display only.
+- Examples: 6 test comments of 40–220 characters with 2–5 spans, picked greedily in file order to cover all 10 aspects and 3 polarities. They are read at runtime from `data/processed/test.jsonl` (the plan said `data/raw`; the processed file's `spans` are the validated, P3-snapped gold that `06_evaluate.py` scores against), so no comment is stored in the repo. For an example the app also shows those gold spans under the prediction.
+- All comment text and labels go through `html.escape` and are rendered with `st.html`, not `st.markdown`, so blank lines, `$` or `*` in a comment are not read as markdown (a typed `<script>` shows as text). Overlapping or out-of-range spans are clipped or dropped for display only.
 - Timing: CRF + LR load once via `@st.cache_resource` (≈0.3 s); inference ≈5–20 ms per comment on the M2.
 - SYS-DL is listed in the selector and shows a "not available yet" notice until Phases 6–7. `pytest`: 56 passed.
 

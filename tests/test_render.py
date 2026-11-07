@@ -35,9 +35,9 @@ def test_summary_rows():
 def test_load_examples_covers_labels(tmp_path):
     path = tmp_path / "test.jsonl"
     rows = [
-        {"text": "x" * 50, "labels": [[0, 5, "BATTERY#POSITIVE"], [6, 9, "BATTERY#POSITIVE"]]},
-        {"text": "y" * 50, "labels": [[0, 5, "CAMERA#NEGATIVE"], [6, 9, "PRICE#NEUTRAL"]]},
-        {"text": "short", "labels": [[0, 5, "SCREEN#NEGATIVE"], [0, 1, "SCREEN#NEGATIVE"]]},
+        {"text": "x" * 50, "spans": [[0, 5, "BATTERY#POSITIVE"], [6, 9, "BATTERY#POSITIVE"]]},
+        {"text": "y" * 50, "spans": [[0, 5, "CAMERA#NEGATIVE"], [6, 9, "PRICE#NEUTRAL"]]},
+        {"text": "short", "spans": [[0, 5, "SCREEN#NEGATIVE"], [0, 1, "SCREEN#NEGATIVE"]]},
     ]
     path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
     exs = load_examples(path, k=2)
