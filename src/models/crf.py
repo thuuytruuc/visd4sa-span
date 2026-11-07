@@ -26,8 +26,13 @@ class CRFTagger:
     """Thread-safe: predict() may be called from several threads (the web demo shares one tagger across
     sessions), although the underlying pycrfsuite Tagger is not."""
 
+    def __new__(cls, *args, **kwargs):
+        # Every instance gets its lock here: through __init__, load() and unpickling (which skip __init__).
+        tagger = super().__new__(cls)
+        tagger._lock = threading.Lock()
+        return tagger
+
     def __init__(self, c1: float = 0.1, c2: float = 0.1, max_iter: int = 200, model_path: str | Path | None = None):
-        self._lock = threading.Lock()
         self.params = {"c1": c1, "c2": c2, "max_iter": max_iter}
         self.model_path = str(model_path) if model_path else None
         self.crf = sklearn_crfsuite.CRF(
@@ -42,14 +47,10 @@ class CRFTagger:
         return self
 
     def __getstate__(self) -> dict:
-        """Picklable (process pools, copy.deepcopy): the lock is dropped and recreated by __setstate__."""
+        """Picklable (process pools, copy.deepcopy): the lock is left out; unpickling gets a new one from __new__."""
         state = self.__dict__.copy()
         del state["_lock"]
         return state
-
-    def __setstate__(self, state: dict) -> None:
-        self.__dict__.update(state)
-        self._lock = threading.Lock()
 
     def predict(self, X: list[list[dict]]) -> list[list[str]]:
         """Predicted tags, BIO-repaired (an I-X not continuing X becomes B-X)."""
@@ -67,8 +68,8 @@ class CRFTagger:
         if not Path(model_path).exists():
             raise FileNotFoundError(model_path)
         tagger = cls.__new__(cls)
-        tagger.__setstate__(
-            {"params": {}, "model_path": str(model_path), "crf": sklearn_crfsuite.CRF(model_filename=str(model_path))})
+        tagger.params, tagger.model_path = {}, str(model_path)
+        tagger.crf = sklearn_crfsuite.CRF(model_filename=str(model_path))
         # sklearn-crfsuite opens the pycrfsuite Tagger lazily, on first access; force it now.
         # pycrfsuite raises ValueError on an unreadable file; None would mean nothing was opened.
         if tagger.crf.tagger_ is None:

@@ -2,9 +2,12 @@
 
 Offsets always refer to the raw text (Q-4); nothing here normalizes the text itself.
 """
+import contextlib
+import glob
 import json
 import os
 import shutil
+import stat
 import statistics
 import time
 import unicodedata
@@ -35,6 +38,7 @@ def write_jsonl(path: str | Path, records: list[dict]) -> None:
     even after a crash. A symlink at `path` is written through, and an existing file keeps its permissions."""
     path = Path(path).resolve()  # the real file, so a symlink is kept and the replace stays on its filesystem
     path.parent.mkdir(parents=True, exist_ok=True)
+    _remove_stale_temps(path)
     tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")  # unique per call, even across threads
     try:
         with open(tmp, "x", encoding="utf-8") as f:  # "x": exclusive; created with the usual umask permissions
@@ -46,7 +50,24 @@ def write_jsonl(path: str | Path, records: list[dict]) -> None:
             shutil.copymode(path, tmp)
         _replace(tmp, path)
     finally:
-        tmp.unlink(missing_ok=True)
+        with contextlib.suppress(FileNotFoundError):  # gone after a successful replace
+            _unlink(tmp)
+
+
+def _unlink(path: Path) -> None:
+    """Delete, even a read-only file (copymode can make the temp file read-only; Windows won't delete that)."""
+    os.chmod(path, stat.S_IREAD | stat.S_IWRITE)
+    path.unlink()
+
+
+def _remove_stale_temps(path: Path, max_age: float = 3600) -> None:
+    """Delete temp files that writers killed outright (SIGKILL, OOM, preemption) left next to `path`.
+    Only old ones: a younger temp file may belong to a writer that is still running."""
+    cutoff = time.time() - max_age
+    for tmp in path.parent.glob(f".{glob.escape(path.name)}.*.tmp"):
+        with contextlib.suppress(OSError):  # best effort: another writer may remove it first, or it may be locked
+            if tmp.stat().st_mtime < cutoff:
+                _unlink(tmp)
 
 
 def _replace(src: Path, dst: Path, attempts: int = 10) -> None:

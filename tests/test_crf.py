@@ -71,13 +71,14 @@ def test_crf_predict_is_thread_safe(tmp_path):
 
     tagger, X = _toy_tagger(tmp_path)
     expected = tagger.predict(X)
-    real, state = tagger.crf.tagger_, {"active": 0, "overlaps": 0}
+    real, state = tagger.crf.tagger_, {"active": 0, "overlaps": 0, "calls": 0}
     guard = threading.Lock()
 
     class SlowTagger:  # widens the race window, so calls that overlap are caught every time
         def tag(self, xseq):
             with guard:
                 state["active"] += 1
+                state["calls"] += 1
                 state["overlaps"] += state["active"] > 1
             time.sleep(0.001)
             try:
@@ -89,6 +90,7 @@ def test_crf_predict_is_thread_safe(tmp_path):
     tagger.crf._tagger = SlowTagger()  # what sklearn-crfsuite's predict() calls, once per sequence
     with ThreadPoolExecutor(8) as pool:
         outputs = list(pool.map(lambda _: tagger.predict(X), range(16)))
+    assert state["calls"] == 16 * len(X)  # the stand-in really was used (a library change could bypass it)
     assert state["overlaps"] == 0  # never two pycrfsuite calls at once
     assert all(out == expected for out in outputs)
 
