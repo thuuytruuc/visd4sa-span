@@ -1,0 +1,112 @@
+"""Pure helpers for the web demo (spec §5.7): example selection, span highlighting, summary rows.
+
+Kept out of app/ so they can be unit-tested without Streamlit.
+"""
+import html
+from pathlib import Path
+from typing import Sequence
+
+from src.data.validate import load_jsonl
+from src.utils import ROOT
+
+# The same file and field 06_evaluate.py scores against, so the demo's gold matches the reported gold.
+TEST_PATH = ROOT / "data" / "processed" / "test.jsonl"
+
+# Background (translucent, readable on light and dark themes) and badge colour per polarity.
+POLARITY_COLORS = {
+    "POSITIVE": ("rgba(34, 160, 90, 0.22)", "#1f8a4c"),
+    "NEGATIVE": ("rgba(220, 53, 69, 0.22)", "#c0392b"),
+    "NEUTRAL": ("rgba(230, 160, 20, 0.25)", "#b7791f"),
+}
+UNKNOWN_COLORS = ("rgba(128, 128, 128, 0.22)", "#6c757d")
+
+
+def split_label(label: str) -> tuple[str, str]:
+    aspect, _, polarity = label.partition("#")
+    return aspect, polarity
+
+
+def clean_spans(text: str, spans: Sequence[Sequence]) -> list[tuple[int, int, str]]:
+    """Sort spans, clip them to the text and drop empty or overlapping ones (keeps the earlier span)."""
+    out: list[tuple[int, int, str]] = []
+    for s, e, label in sorted((int(s), int(e), str(label)) for s, e, label in spans):
+        s, e = max(0, s), min(len(text), e)
+        if s >= e or (out and s < out[-1][1]):
+            continue
+        out.append((s, e, label))
+    return out
+
+
+def highlight_html(text: str, spans: Sequence[Sequence]) -> str:
+    """The comment as HTML: each span coloured by polarity with an aspect badge. All text is escaped."""
+    parts, pos = [], 0
+    for s, e, label in clean_spans(text, spans):
+        aspect, polarity = split_label(label)
+        bg, fg = POLARITY_COLORS.get(polarity, UNKNOWN_COLORS)
+        parts.append(html.escape(text[pos:s]))
+        parts.append(
+            f'<mark style="background:{bg};color:inherit;border-radius:4px;padding:1px 3px;'
+            f'box-decoration-break:clone;-webkit-box-decoration-break:clone" '
+            f'title="{html.escape(label, quote=True)}">{html.escape(text[s:e])}'
+            f'<span style="background:{fg};color:#fff;font-size:0.7em;font-weight:600;border-radius:3px;'
+            f'padding:0 4px;margin-left:4px;vertical-align:middle;white-space:nowrap">'
+            f"{html.escape(aspect)}</span></mark>"
+        )
+        pos = e
+    parts.append(html.escape(text[pos:]))
+    body = "".join(parts)
+    return f'<div style="font-size:1.05rem;line-height:2.1;white-space:pre-wrap">{body}</div>'
+
+
+def legend_html() -> str:
+    items = "".join(
+        f'<span style="background:{bg};border-left:4px solid {fg};padding:2px 8px;margin-right:8px;'
+        f'border-radius:4px">{html.escape(pol)}</span>'
+        for pol, (bg, fg) in POLARITY_COLORS.items()
+    )
+    return f'<div style="font-size:0.85rem">{items}</div>'
+
+
+def summary_rows(text: str, spans: Sequence[Sequence]) -> list[dict]:
+    """One row per span, in text order: aspect -> polarity -> excerpt."""
+    return [
+        {"aspect": split_label(label)[0], "polarity": split_label(label)[1], "excerpt": text[s:e],
+         "start": s, "end": e}
+        for s, e, label in clean_spans(text, spans)
+    ]
+
+
+def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len: int = 220) -> list[dict]:
+    """Pick k short test comments greedily, in file order, to cover as many aspects, polarities and labels as possible.
+
+    Read at runtime: the dataset has no license, so no comment is copied into the repo (spec §3.1).
+    Gold is the `spans` field (validated, P3-snapped) that evaluation uses. Deterministic for a given file.
+    Returns [] if the file is missing.
+    """
+    if not Path(path).exists():
+        return []
+    candidates = []
+    for row in load_jsonl(path):
+        text, spans = row["text"], row["spans"]
+        if min_len <= len(text) <= max_len and 2 <= len(spans) <= 5:
+            candidates.append({"text": text, "labels": clean_spans(text, spans)})
+    chosen, seen = [], set()
+    for _ in range(k):
+        best, best_gain = None, -1
+        for ex in candidates:
+            if ex in chosen:
+                continue
+            gain = len(_coverage(ex) - seen)
+            if gain > best_gain:
+                best, best_gain = ex, gain
+        if best is None:
+            break
+        chosen.append(best)
+        seen |= _coverage(best)
+    return chosen
+
+
+def _coverage(example: dict) -> set[str]:
+    """Aspects, polarities and full labels an example shows."""
+    labels = {label for *_, label in example["labels"]}
+    return labels | {part for label in labels for part in split_label(label)}
