@@ -19,7 +19,7 @@ POLARITY_COLORS = {
     "NEUTRAL": ("rgba(230, 160, 20, 0.25)", "#b7791f"),
 }
 UNKNOWN_COLORS = ("rgba(128, 128, 128, 0.22)", "#6c757d")
-# Keys of summary_rows() rows, in table column order.
+# Table column order for summary_rows() rows (their keys).
 SUMMARY_COLUMNS = ["aspect", "polarity", "excerpt", "start", "end"]
 
 
@@ -71,8 +71,11 @@ def legend_html() -> str:
 
 def summary_rows(text: str, spans: Sequence[Sequence]) -> list[dict]:
     """One row per span, in text order: aspect -> polarity -> excerpt."""
-    return [dict(zip(SUMMARY_COLUMNS, (*split_label(label), text[s:e], s, e)))
-            for s, e, label in clean_spans(text, spans)]
+    rows = []
+    for s, e, label in clean_spans(text, spans):
+        aspect, polarity = split_label(label)
+        rows.append({"aspect": aspect, "polarity": polarity, "excerpt": text[s:e], "start": s, "end": e})
+    return rows
 
 
 def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len: int = 220) -> list[dict]:
@@ -85,7 +88,7 @@ def load_examples(path: Path = TEST_PATH, k: int = 6, min_len: int = 40, max_len
     """
     try:
         rows = load_jsonl(path)
-    except FileNotFoundError:  # not built yet, or being rewritten right now
+    except FileNotFoundError:  # not built yet (write_jsonl replaces it atomically, never partially)
         return []
     golds: dict[str, list] = {}  # text -> sorted gold spans of each of its rows, in file order of first occurrence
     for row in rows:

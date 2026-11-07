@@ -47,5 +47,22 @@ def test_crf_learns_toy_task(tmp_path):
 def test_crf_load_fails_on_a_corrupt_file(tmp_path):
     path = tmp_path / "corrupt.crfsuite"
     path.write_bytes(b"not a crfsuite model")
-    with pytest.raises(Exception):
+    with pytest.raises(ValueError, match="Invalid model file"):  # pycrfsuite's error, not some unrelated one
         CRFTagger.load(path)  # at load time, not on the first predict()
+
+
+def test_crf_predict_is_thread_safe(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    texts = ["pin trâu lắm", "camera đẹp quá"] * 10
+    X, y = [], []
+    for text in texts:
+        tokens = tokenize(text)
+        X.append(sent_features([t.text for t in tokens], [(t.start, t.end) for t in tokens]))
+        y.append(["B-X", "I-X", "O"])
+    path = tmp_path / "toy.crfsuite"
+    CRFTagger(c1=0.0, c2=0.01, max_iter=20, model_path=path).fit(X, y)
+    tagger = CRFTagger.load(path)
+    expected = tagger.predict(X)
+    with ThreadPoolExecutor(8) as pool:
+        assert all(out == expected for out in pool.map(lambda _: tagger.predict(X), range(64)))

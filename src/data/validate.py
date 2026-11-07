@@ -3,6 +3,7 @@
 Offsets always refer to the raw text (Q-4); nothing here normalizes the text itself.
 """
 import json
+import os
 import statistics
 import unicodedata
 from collections import Counter
@@ -27,10 +28,17 @@ def load_jsonl(path: str | Path) -> list[dict]:
 
 
 def write_jsonl(path: str | Path, records: list[dict]) -> None:
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "w", encoding="utf-8") as f:
-        for rec in records:
-            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+    """Write atomically: readers (the running web demo) see the old file or the new one, never a partial one."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    try:
+        with open(tmp, "w", encoding="utf-8") as f:
+            for rec in records:
+                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        os.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 def is_word_char(ch: str) -> bool:
