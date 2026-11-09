@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+model & exact micro P & exact micro R & exact micro F1 & exact macro F1 & partial micro F1 & partial macro F1 \\
+\midrule
+CRF & 62.75 & 55.78 & 59.06 & 55.75 & 82.59 & 78.06 \\
+PhoBERT (3 seeds) & 55.25 ± 0.38 & 64.04 ± 0.44 & 59.32 ± 0.40 & 56.86 ± 1.23 & 82.91 ± 0.46 & 81.27 ± 0.68 \\
+Paper (test) & 64.96 & 66.85 & 65.89 & 62.76 &  &  \\
+\bottomrule
+\end{tabular}
+\caption{E1: stage 1 (span + aspect) on dev, inference mode; the paper's row is on test}
+\label{tab:dev_e1_stage1}
+\end{table}
