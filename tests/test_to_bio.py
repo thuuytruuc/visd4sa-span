@@ -83,4 +83,3 @@ def test_roundtrip_on_full_split(split):
         if bio_to_spans(tokens, spans_to_bio(tokens, spans)) != gold:
             bad.append(rec["id"])
     assert not bad, bad[:10]
-

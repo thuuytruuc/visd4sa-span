@@ -1,7 +1,8 @@
 """atomic_write (via write_jsonl and directly): atomic replace, symlinks, permissions, temp file cleanup."""
+import importlib.util
 import os
 import stat
-import time
+import subprocess
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -66,51 +67,6 @@ def test_unlink_never_chmods_on_posix(monkeypatch):
     assert f.read_only
 
 
-def test_write_jsonl_removes_only_stale_temp_files(tmp_path):
-    path = tmp_path / "train.jsonl"
-    stale, fresh = tmp_path / ".train.jsonl.dead.tmp", tmp_path / ".train.jsonl.live.tmp"
-    other = tmp_path / ".dev.jsonl.dead.tmp"
-    for p in (stale, fresh, other):
-        p.write_text("partial")
-    old = time.time() - 2 * 3600
-    for p in (stale, other):
-        os.utime(p, (old, old))
-    write_jsonl(path, [{"text": "new"}])
-    assert not stale.exists()  # left by a killed writer
-    assert fresh.exists()  # may belong to a writer that is still running
-    assert other.exists()  # another file's temp
-
-
-def test_stale_temp_cleanup_leaves_symlinks_and_their_targets_alone(tmp_path):
-    target = tmp_path / "config.yaml"
-    target.write_text("keep")
-    target.chmod(0o644)
-    old = time.time() - 2 * 3600
-    os.utime(target, (old, old))
-    link = tmp_path / ".train.jsonl.evil.tmp"
-    try:
-        link.symlink_to(target)
-    except OSError as err:  # Windows without Developer Mode or admin rights
-        pytest.skip(f"cannot create symlinks here: {err}")
-    if os.utime not in os.supports_follow_symlinks:
-        pytest.skip("cannot age a symlink itself here")
-    os.utime(link, (old, old), follow_symlinks=False)  # the link looks stale too: only its type protects it
-    write_jsonl(tmp_path / "train.jsonl", [])
-    assert link.is_symlink() and target.read_text() == "keep"
-    assert os.name == "nt" or target.stat().st_mode & 0o777 == 0o644
-
-
-def test_stale_temps_are_judged_by_the_folders_clock(tmp_path):
-    """On network storage, file times come from the server: a local clock ahead of it must not make a
-    running writer's temp file look stale."""
-    path, live = tmp_path / "train.jsonl", tmp_path / ".train.jsonl.live.tmp"
-    live.write_text("partial")
-    utils._remove_stale_temps(path, now=live.stat().st_mtime + 60)  # the folder's "now": a minute later
-    assert live.exists()
-    utils._remove_stale_temps(path, now=live.stat().st_mtime + 2 * 3600)
-    assert not live.exists()
-
-
 def test_write_jsonl_writes_through_a_symlink(tmp_path):
     target = tmp_path / "shared" / "train.jsonl"
     write_jsonl(target, [{"text": "old"}])
@@ -134,17 +90,6 @@ def test_write_jsonl_keeps_permissions(tmp_path):
     write_jsonl(fresh, [])
     reference.write_text("")  # plain open("w"): the umask's permissions, read without changing the umask
     assert fresh.stat().st_mode & 0o777 == reference.stat().st_mode & 0o777  # not mkstemp's 0600
-
-
-def test_write_jsonl_judges_staleness_by_the_folders_clock(tmp_path, monkeypatch):
-    """write_jsonl itself must take "now" from the folder (its new temp file's timestamp), not the local clock:
-    with the local clock far ahead, a running writer's fresh temp file still survives."""
-    path, live = tmp_path / "train.jsonl", tmp_path / ".train.jsonl.live.tmp"
-    live.write_text("partial")
-    far_ahead = SimpleNamespace(time=lambda: live.stat().st_mtime + 10 * 3600, sleep=time.sleep)
-    monkeypatch.setattr(utils, "time", far_ahead)  # utils' own name for the module, not the global time module
-    write_jsonl(path, [{"text": "new"}])
-    assert live.exists()
 
 
 def test_cleanup_failure_does_not_hide_the_real_error(tmp_path, monkeypatch):
@@ -200,3 +145,92 @@ def test_linear_save_crash_keeps_the_old_checkpoint(tmp_path, monkeypatch):
     with pytest.raises(MemoryError):
         linear.save(model, path)
     assert path.read_bytes() == before  # the demo can still load the old model
+
+
+def _locked(src, dst):
+    raise PermissionError("target locked")
+
+
+def test_save_run_keeps_the_old_results_if_the_write_fails(tmp_path, monkeypatch):
+    monkeypatch.setattr(utils, "RESULTS_DIR", tmp_path / "results")  # not created yet: atomic_write makes it
+    monkeypatch.setattr(utils, "git_commit", lambda: "abc")
+    path = utils.save_run("e1", {}, {"f1": 0.5})
+    before = path.read_bytes()
+    monkeypatch.setattr(utils, "_replace", _locked)
+    with pytest.raises(PermissionError, match="target locked"):
+        utils.save_run("e1", {}, {"f1": 0.9})
+    assert path.read_bytes() == before
+
+
+def test_git_commit_ignores_tool_settings_but_not_new_code(tmp_path, monkeypatch):
+    def git(*args):
+        identity = ["-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false"]
+        subprocess.run(["git", *identity, *args], cwd=tmp_path, check=True, capture_output=True)
+
+    git("init")
+    (tmp_path / "a.py").write_text("")
+    git("add", ".")
+    git("commit", "-m", "first")
+    monkeypatch.setattr(utils, "ROOT", tmp_path)
+    assert not utils.git_commit().endswith("-dirty")
+    (tmp_path / ".claude").mkdir()
+    (tmp_path / ".claude" / "launch.json").write_text("{}")
+    assert not utils.git_commit().endswith("-dirty")
+    (tmp_path / "new.py").write_text("")
+    assert utils.git_commit().endswith("-dirty")
+
+
+class InlinePool:
+    """ProcessPoolExecutor's interface, run in this process."""
+
+    def __init__(self, max_workers):
+        pass
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        return False
+
+    map = staticmethod(map)
+
+
+def test_train_stage1_replaces_the_crf_model_atomically(tmp_path, monkeypatch):
+    from src.models.crf import CRFTagger
+
+    script = Path(__file__).resolve().parents[1] / "scripts" / "04_train_stage1.py"
+    spec = importlib.util.spec_from_file_location("train_stage1", script)
+    train = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(train)
+
+    def train_one(c1, c2, max_iter, limit, model_path):
+        Path(model_path).parent.mkdir(parents=True, exist_ok=True)
+        Path(model_path).write_bytes(b"new model")
+        return {"c1": c1, "c2": c2, "seconds": 0, "model_path": str(Path(model_path).relative_to(tmp_path)),
+                "exact_micro_f1": 0.5, "exact_macro_f1": 0.5, "partial_micro_f1": 0.5}
+
+    class Copied(Exception):
+        pass
+
+    def stop_after_the_copy(path):
+        raise Copied
+
+    monkeypatch.setattr(train, "ROOT", tmp_path)
+    monkeypatch.setattr(train, "CHECKPOINTS", tmp_path / "checkpoints")
+    monkeypatch.setattr(train, "ProcessPoolExecutor", InlinePool)
+    monkeypatch.setattr(train, "train_one", train_one)
+    monkeypatch.setattr(CRFTagger, "load", stop_after_the_copy)
+    config, args = {"c1": [0.1], "c2": [0.1], "max_iter": 1}, SimpleNamespace(limit=None, jobs=1, name=None)
+    out_path = tmp_path / "checkpoints" / "crf.crfsuite"
+    out_path.parent.mkdir()
+    out_path.write_bytes(b"old model")
+
+    with monkeypatch.context() as m:
+        m.setattr(utils, "_replace", _locked)
+        with pytest.raises(PermissionError, match="target locked"):
+            train.run_crf(config, args)
+    assert out_path.read_bytes() == b"old model"  # the running demo can still load it
+
+    with pytest.raises(Copied):
+        train.run_crf(config, args)
+    assert out_path.read_bytes() == b"new model"

@@ -1,6 +1,5 @@
 """Shared helpers: device selection, seeding, run logging (spec §8) and atomic file writes."""
 import contextlib
-import glob
 import json
 import os
 import random
@@ -45,10 +44,10 @@ def set_seed(seed: int) -> None:
 
 
 def git_commit() -> str:
-    """HEAD, with a "-dirty" suffix when code or configs differ from it (generated reports/ are not counted)."""
+    """HEAD, with a "-dirty" suffix when code or configs differ from it (reports/ and .claude/ are not counted)."""
     try:
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        changes = subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!reports"], cwd=ROOT, text=True)
+        changes = subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!reports", ":!.claude"], cwd=ROOT, text=True)
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return f"{head}-dirty" if changes.strip() else head
@@ -71,7 +70,6 @@ def grid_edges(selected: dict, grid: dict) -> list[str]:
 
 def save_run(name: str, config: dict, metrics: dict) -> Path:
     """Write config + commit hash + metrics to reports/results/<name>.json."""
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     path = RESULTS_DIR / f"{name}.json"
     record = {
         "name": name,
@@ -99,8 +97,6 @@ def atomic_write(path: str | Path, binary: bool = False) -> Iterator[IO]:
     try:
         # "x": exclusive; created with the usual umask permissions
         with open(tmp, "xb") if binary else open(tmp, "x", encoding="utf-8") as f:
-            # "Now" by the clock that stamps files in this folder (a file server's, on network storage).
-            _remove_stale_temps(path, now=os.fstat(f.fileno()).st_mtime)
             yield f
             f.flush()
             os.fsync(f.fileno())  # data on disk before the rename, so a crash can't leave an empty file
@@ -109,20 +105,9 @@ def atomic_write(path: str | Path, binary: bool = False) -> Iterator[IO]:
         _replace(tmp, path)
     finally:
         # Gone after a successful replace. On failure, never let cleanup hide the real error (a temp file
-        # held open by antivirus on Windows, say): a later write's stale-temp sweep removes what is left.
+        # held open by antivirus on Windows, say). At worst a hidden, git-ignored *.tmp file stays behind.
         with contextlib.suppress(OSError):
             _unlink(tmp)
-
-
-def _remove_stale_temps(path: Path, now: float, max_age: float = 3600) -> None:
-    """Delete temp files that writers killed outright (SIGKILL, OOM, preemption) left next to `path`.
-    Only old regular files: a younger one may belong to a writer that is still running, and a symlink
-    is not ours (lstat, so its target is never looked at or touched)."""
-    for tmp in path.parent.glob(f".{glob.escape(path.name)}.*.tmp"):
-        with contextlib.suppress(OSError):  # best effort: another writer may remove it first, or it may be locked
-            info = tmp.lstat()
-            if stat.S_ISREG(info.st_mode) and info.st_mtime < now - max_age:
-                _unlink(tmp)
 
 
 def _unlink(path: Path) -> None:

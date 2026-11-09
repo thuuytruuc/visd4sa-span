@@ -123,7 +123,7 @@ def main() -> None:
     )
     grid_path = RESULTS_DIR / "e2_lr_dev.json"
     if args.system == "ml" and args.split == "dev" and grid_path.exists():
-        run = json.loads(grid_path.read_text())
+        run = json.loads(grid_path.read_text(encoding="utf-8"))
         from src.models import linear
 
         clf = linear.load(CHECKPOINTS / "lr.joblib").named_steps["clf"].get_params()

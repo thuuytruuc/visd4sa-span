@@ -20,6 +20,9 @@ logs/
 # VnCoreNLP models downloaded by py_vncorenlp
 vncorenlp/
 
+# Temp files of atomic_write, left only if a writer is killed outright
+*.tmp
+
 # Python
 __pycache__/
 *.py[cod]
