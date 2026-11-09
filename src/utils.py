@@ -1,15 +1,23 @@
-"""Shared helpers: device selection, seeding and run logging (spec §8)."""
+"""Shared helpers: device selection, seeding, run logging (spec §8) and atomic file writes."""
+import contextlib
+import glob
 import json
 import os
 import random
+import shutil
+import stat
 import subprocess
+import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import IO, Iterator
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "reports" / "results"
+_WINDOWS = os.name == "nt"  # module-level, so tests can exercise the Windows paths
 
 
 def get_device(allow_mps: bool = False) -> str:
@@ -72,5 +80,69 @@ def save_run(name: str, config: dict, metrics: dict) -> Path:
         "config": config,
         "metrics": metrics,
     }
-    path.write_text(json.dumps(record, ensure_ascii=False, indent=2))
+    with atomic_write(path) as f:
+        f.write(json.dumps(record, ensure_ascii=False, indent=2))
     return path
+
+
+@contextlib.contextmanager
+def atomic_write(path: str | Path, binary: bool = False) -> Iterator[IO]:
+    """Open `path` for writing so readers (the running web demo, another script) see the old file or the
+    new one, never a partial one, even after a crash: the content goes to a temp file next to it, is synced
+    to disk, then renamed over `path`. If the block raises, `path` is untouched.
+
+    A symlink at `path` is written through, and an existing file keeps its permissions.
+    """
+    path = Path(path).resolve()  # the real file, so a symlink is kept and the replace stays on its filesystem
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")  # unique per call, even across threads
+    try:
+        # "x": exclusive; created with the usual umask permissions
+        with open(tmp, "xb") if binary else open(tmp, "x", encoding="utf-8") as f:
+            # "Now" by the clock that stamps files in this folder (a file server's, on network storage).
+            _remove_stale_temps(path, now=os.fstat(f.fileno()).st_mtime)
+            yield f
+            f.flush()
+            os.fsync(f.fileno())  # data on disk before the rename, so a crash can't leave an empty file
+        if path.exists():
+            shutil.copymode(path, tmp)
+        _replace(tmp, path)
+    finally:
+        # Gone after a successful replace. On failure, never let cleanup hide the real error (a temp file
+        # held open by antivirus on Windows, say): a later write's stale-temp sweep removes what is left.
+        with contextlib.suppress(OSError):
+            _unlink(tmp)
+
+
+def _remove_stale_temps(path: Path, now: float, max_age: float = 3600) -> None:
+    """Delete temp files that writers killed outright (SIGKILL, OOM, preemption) left next to `path`.
+    Only old regular files: a younger one may belong to a writer that is still running, and a symlink
+    is not ours (lstat, so its target is never looked at or touched)."""
+    for tmp in path.parent.glob(f".{glob.escape(path.name)}.*.tmp"):
+        with contextlib.suppress(OSError):  # best effort: another writer may remove it first, or it may be locked
+            info = tmp.lstat()
+            if stat.S_ISREG(info.st_mode) and info.st_mtime < now - max_age:
+                _unlink(tmp)
+
+
+def _unlink(path: Path) -> None:
+    """Delete a file, even a read-only one on Windows (copymode can make the temp file read-only)."""
+    try:
+        path.unlink()
+    except PermissionError:
+        if not _WINDOWS:
+            raise
+        path.chmod(stat.S_IWRITE)  # Windows refuses to delete read-only files; POSIX never needs this
+        path.unlink()
+
+
+def _replace(src: Path, dst: Path, attempts: int = 10) -> None:
+    """os.replace, retried on Windows, where it fails while another process (the demo) has `dst` open."""
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if not _WINDOWS or attempt == attempts - 1:
+                raise
+            time.sleep(0.1)

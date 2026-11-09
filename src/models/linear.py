@@ -10,6 +10,7 @@ from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
 from src.features.tfidf import make_features
+from src.utils import atomic_write
 
 
 def make_majority() -> Pipeline:
@@ -29,8 +30,9 @@ def make_lr(C: float = 1.0, class_weight: str | None = None, seed: int = 42) -> 
 
 
 def save(model: Pipeline, path: str | Path) -> None:
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    joblib.dump(model, path)
+    """Atomic (see atomic_write): the running demo never loads a half-written checkpoint."""
+    with atomic_write(path, binary=True) as f:
+        joblib.dump(model, f)
 
 
 def load(path: str | Path) -> Pipeline:

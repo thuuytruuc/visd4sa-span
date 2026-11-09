@@ -2,20 +2,15 @@
 
 Offsets always refer to the raw text (Q-4); nothing here normalizes the text itself.
 """
-import contextlib
-import glob
 import json
-import os
-import shutil
-import stat
 import statistics
-import time
 import unicodedata
-import uuid
 from collections import Counter
 from pathlib import Path
 
 import regex
+
+from src.utils import atomic_write
 
 ASPECTS = (
     "BATTERY", "CAMERA", "DESIGN", "FEATURES", "GENERAL",
@@ -24,7 +19,6 @@ ASPECTS = (
 POLARITIES = ("POSITIVE", "NEGATIVE", "NEUTRAL")
 LABELS = frozenset(f"{a}#{p}" for a in ASPECTS for p in POLARITIES)
 
-_WINDOWS = os.name == "nt"  # module-level, so tests can exercise the Windows paths
 WORD_CHAR = regex.compile(r"[\p{L}\p{M}\p{N}]")
 LETTER = regex.compile(r"\p{L}")
 
@@ -35,59 +29,10 @@ def load_jsonl(path: str | Path) -> list[dict]:
 
 
 def write_jsonl(path: str | Path, records: list[dict]) -> None:
-    """Write atomically: readers (the running web demo) see the old file or the new one, never a partial one,
-    even after a crash. A symlink at `path` is written through, and an existing file keeps its permissions."""
-    path = Path(path).resolve()  # the real file, so a symlink is kept and the replace stays on its filesystem
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")  # unique per call, even across threads
-    try:
-        with open(tmp, "x", encoding="utf-8") as f:  # "x": exclusive; created with the usual umask permissions
-            # "Now" by the clock that stamps files in this folder (a file server's, on network storage).
-            _remove_stale_temps(path, now=os.fstat(f.fileno()).st_mtime)
-            for rec in records:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-            f.flush()
-            os.fsync(f.fileno())  # data on disk before the rename, so a crash can't leave an empty file
-        if path.exists():
-            shutil.copymode(path, tmp)
-        _replace(tmp, path)
-    finally:
-        with contextlib.suppress(FileNotFoundError):  # gone after a successful replace
-            _unlink(tmp)
-
-
-def _remove_stale_temps(path: Path, now: float, max_age: float = 3600) -> None:
-    """Delete temp files that writers killed outright (SIGKILL, OOM, preemption) left next to `path`.
-    Only old regular files: a younger one may belong to a writer that is still running, and a symlink
-    is not ours (lstat, so its target is never looked at or touched)."""
-    for tmp in path.parent.glob(f".{glob.escape(path.name)}.*.tmp"):
-        with contextlib.suppress(OSError):  # best effort: another writer may remove it first, or it may be locked
-            info = tmp.lstat()
-            if stat.S_ISREG(info.st_mode) and info.st_mtime < now - max_age:
-                _unlink(tmp)
-
-
-def _unlink(path: Path) -> None:
-    """Delete a file, even a read-only one on Windows (copymode can make the temp file read-only)."""
-    try:
-        path.unlink()
-    except PermissionError:
-        if not _WINDOWS:
-            raise
-        path.chmod(stat.S_IWRITE)  # Windows refuses to delete read-only files; POSIX never needs this
-        path.unlink()
-
-
-def _replace(src: Path, dst: Path, attempts: int = 10) -> None:
-    """os.replace, retried on Windows, where it fails while another process (the demo) has `dst` open."""
-    for attempt in range(attempts):
-        try:
-            os.replace(src, dst)
-            return
-        except PermissionError:
-            if not _WINDOWS or attempt == attempts - 1:
-                raise
-            time.sleep(0.1)
+    """Atomic (see atomic_write): readers never see a partial file."""
+    with atomic_write(path) as f:
+        for rec in records:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def is_word_char(ch: str) -> bool:

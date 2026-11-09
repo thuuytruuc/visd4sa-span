@@ -22,7 +22,7 @@ from src.data.to_bio import bio_to_spans  # noqa: E402
 from src.data.tokenize import Token  # noqa: E402
 from src.data.validate import load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
-from src.utils import ROOT, grid_edges, save_run  # noqa: E402
+from src.utils import ROOT, atomic_write, grid_edges, save_run  # noqa: E402
 
 PROCESSED = ROOT / "data" / "processed"
 CHECKPOINTS = ROOT / "checkpoints"
@@ -80,7 +80,8 @@ def run_crf(config: dict, args) -> None:
                   f"macro {row['exact_macro_f1']:.4f} partial {row['partial_micro_f1']:.4f} ({row['seconds']}s)")
     best = max(grid, key=lambda r: r["exact_micro_f1"])
     out_path = CHECKPOINTS / ("crf.crfsuite" if args.limit is None else "crf_debug.crfsuite")
-    shutil.copy(ROOT / best["model_path"], out_path)
+    with open(ROOT / best["model_path"], "rb") as src, atomic_write(out_path, binary=True) as dst:
+        shutil.copyfileobj(src, dst)  # atomic: the running demo never loads a half-copied model
 
     from src.models.crf import CRFTagger
 
