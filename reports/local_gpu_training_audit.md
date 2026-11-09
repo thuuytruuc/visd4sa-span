@@ -167,7 +167,7 @@ Artifact summary thật: `F:\visd4sa-span\reports\tables\dev_e1_stage1.csv`, `de
 4. **Số không hữu hạn:** bổ sung fail-fast khi train loss không hữu hạn. Tất cả losses/metrics và weights thực tế hữu hạn; không ghi nhận OOM, lỗi kernel không hỗ trợ, file-lock error hoặc Python exception trong các run hoàn tất.
 5. **Warnings:** uv hardlink fallback (cache/venv khác ổ); HF cache symlink không hỗ trợ và download không token (chỉ chi phí disk/rate-limit); missing classifier/unexpected pretraining heads khi chuyển nhiệm vụ là dự kiến. Warning NumPy ở GPU gate đầu xảy ra trước khi requirements cài xong; gate đã chạy lại sau cài đặt, không warning này. Không đổi quyền hệ thống để xử lý warning.
 6. **Unit test:** 117 passed, 6 skipped, 2 deselected. Skips do Windows không có quyền symlink/POSIX bits, thiếu Java/VnCoreNLP models và checkpoint CRF/LR cục bộ. Hai ca round-trip test split được deselect để giữ test data chưa sử dụng. Train/dev đã có integrity audit độc lập toàn bộ. Không viết lại báo cáo cũ để ép khớp số.
-7. **Hardware:** đây là E1 cục bộ RTX 5060 Ti; baseline cloud RTX 3080 trong specification được giữ nguyên. Không trộn kết quả giữa GPU trong thống kê ba seed.
+7. **Hardware:** đây là E1 cục bộ RTX 5060 Ti. RTX 3080 trong specification là kế hoạch cloud ban đầu / ghi chú smoke-test lịch sử, không phải baseline E1 cloud đã hoàn tất được chứng minh bởi các artifact này. Phase 7 dự kiến cùng RTX 5060 Ti. Không trộn kết quả giữa GPU trong thống kê ba seed.
 
 ## G. Reproduction commands
 
@@ -238,3 +238,15 @@ E1 PhoBERT Stage 1 cục bộ hoàn tất. Giữ checkpoint, source snapshot, pa
 - [x] PASS — Environment/source/config/dataset/log/result artifacts documented.
 
 Không có blocker E1 còn lại. Stage 2, full SYS-DL và error-sample entry point nằm ngoài phần triển khai hiện có và được ghi rõ chưa hoàn tất.
+
+
+## Publication addendum — 2026-11-10
+
+Các sửa đổi mô tả dưới đây được viết **sau huấn luyện**, không thay đổi đo đạc E1, checkpoint, config hoặc metadata gốc. Các câu “không commit/push” ở phần audit bên trên mô tả lượt huấn luyện ban đầu; lượt publication tiếp theo được người dùng cho phép commit và push riêng trên `phase6-windows-fixes`, không lên main.
+
+- Mã nguồn E1 được commit chính xác ở `d99b0184be10737e4b95b50bc6e1a642b7a4f51f`; artifact ở `9dbbf9f89f6ff7ea6fa850e0b4c7a7ae849b969c`. Không thay metadata `a9ff458-dirty` bằng commit mới. Manifest giữ raw-byte digest lịch sử cùng hash LF/Git blob để chuyển Windows/Mac; source khớp đủ 51 file trước publication. Không có source/config thay sau E1.
+- [Verifier portable](reproducibility/verify_e1.py), [manifest](e1_source_provenance.json), [kết luận/hội tụ](../docs/phase6-e1-findings.md), [handoff](../docs/phase7-handoff.md) bổ sung bằng chứng có thể lấy từ Git; đường dẫn `logs/` phía trên là bằng chứng cục bộ, không tự có trên Mac.
+- Cơ chế backup/rollback có retry Windows không phải một giao dịch atomic duy nhất qua hai rename. Checkpoint và JSON kết quả cũng publish riêng; crash giữa các bước có thể để lại backup hoặc cặp checkpoint/result không đồng nhất. Chỉ các run hoàn tất đã đối chiếu độc lập ở đây được xác nhận hợp lệ.
+- Mọi best epoch = 8; hai seed còn tăng >0,3 pp ở 7→8. Cân nhắc thí nghiệm 10 epoch **mới, khi được cho phép**, không nối scheduler 8 epoch hoặc tự thay E1. Không có huấn luyện bổ sung trong lượt publication.
+- Chưa có lợi thế PhoBERT rõ trên exact micro/macro hoặc partial micro F1 theo heuristic std của dự án; partial macro F1 vượt quy tắc mô tả đó, không phải ý nghĩa thống kê. STORAGE chỉ 18 span dev nên kết luận bất ổn. Bài gốc dùng test, E1 này dùng dev, không so trực tiếp.
+- Pytest publication có lần collection từ root bị trùng module với snapshot; log lỗi được giữ lại. Lệnh scoped `pytest tests` sau đó: 117 passed, 6 skipped, 2 deselected; không đọc/evaluate test split. Dùng phạm vi `tests/` cho các lần kiểm tra sau.

@@ -2,6 +2,8 @@
 
 This follows the §10 schedule in [project-spec.md](project-spec.md). Each phase lists its goal, tasks and a "done when" check. ⚠️ marks pitfalls the spec doesn't spell out.
 
+**Execution update, 10/11:** Phase 6 E1 is complete on the local Windows RTX 5060 Ti 16 GB (Python 3.10.21, torch 2.14.1+cu130, FP16), three seeds × eight epochs. Phase 7 is intended for the same GPU and remains unimplemented. The original RTX 3080 cloud plan and preliminary setup/smoke notes below are history, not a completed cloud E1 baseline. See [findings](phase6-e1-findings.md) and [handoff](phase7-handoff.md).
+
 ## Rules for every phase
 - **Dev results must come from inference mode.** Cutting tokens at span boundaries uses gold labels, so it is only for building training labels and gold spans. Whenever you predict on dev or test, tokenize with the regex and glued-word rules only (§5.2), then compare by character offsets. Otherwise the gold labels leak into the results.
 - **Log every run.** Add a small helper (`src/utils.py`) with `set_seed()` and `save_run(config, metrics)`. It writes the config, `git rev-parse HEAD`, the seed and the metrics to `reports/results/<exp>_<model>_<split>_<seed>.json`. Every later table is generated from these files.
@@ -10,13 +12,13 @@ This follows the §10 schedule in [project-spec.md](project-spec.md). Each phase
 ---
 
 ## Phase 1: Environment and data foundation (Mon 02/11 – Tue 03/11)
-**Goal:** the laptop and the rented GPU both run the versions fixed in spec §8, plus validated data turned into BIO tags with a round-trip check.
+**Original Phase 1 goal:** the laptop and the rented GPU both run the versions fixed in spec §8, plus validated data turned into BIO tags with a round-trip check. The cloud setup notes describe the original plan; the completed E1 environment is the local cu130 setup recorded above.
 
 **Status:**
 - GPU environment smoke-tested on 02/11 (PhoBERT ran on the RTX 3080; spec §10).
 - Laptop environment and the data foundation are due 03/11.
 
-### Where each part runs
+### Originally planned work allocation (cloud history; superseded for E1)
 | Work | Laptop (MacBook Air M2, 16 GB RAM, 512 GB SSD) | EzyCloudX (1× RTX 3080 10 GB, rented by the hour) |
 |---|---|---|
 | Data pipeline `01`–`03`, including VnCoreNLP segmentation | ✅ | – |
@@ -28,13 +30,13 @@ This follows the §10 schedule in [project-spec.md](project-spec.md). Each phase
 
 - **The GPU box never needs Java.** `03_preprocess.py` runs on the laptop and stores two segmentations: the training one (cut at gold span boundaries) and the inference-mode one for dev/test (no cuts). Upload that file with `scp`.
 - **Billing is in prepaid 1-hour cycles** (spec §8.1), so debug on the laptop first and fill each rented hour with queued jobs (for example 3 seeds back to back).
-- All PhoBERT numbers come from the same GPU type (RTX 3080), so mean ± std is comparable (spec §6).
+- Comparability requires the same GPU type across seeds within each experiment. Actual E1 uses RTX 5060 Ti for all three seeds; Phase 7 is intended for that GPU too. The RTX 3080 allocation in this historical table did not produce the published E1.
 
 ### Fixed versions (spec §8)
 | Package | Version | Notes |
 |---|---|---|
-| Python | 3.10 | on both machines (the GPU image's Python) |
-| `torch` | 2.14.1 | GPU: `+cu126` from `download.pytorch.org/whl/cu126`; laptop: the PyPI wheel. **Not in `requirements.txt`** |
+| Python | 3.10.21 for E1 | Windows local `.venv`; Mac development uses Python 3.10 |
+| `torch` | 2.14.1 | Actual E1 GPU: `+cu130`; original cloud plan: `+cu126`; Mac: appropriate CPU wheel. **Not in `requirements.txt`** |
 | `transformers` | 5.20.2 | the newest version that supports Python 3.10 |
 | Everything else | in `requirements.txt` | the newest release that supports Python 3.10 (checked on PyPI 03/11) |
 
@@ -78,7 +80,7 @@ Already installed: Temurin JDK 21 and 23 (both arm64); Homebrew Python 3.10.
    On the laptop, `--skip-phobert` makes it a quick check.
 6. **16 GB RAM budget.** The VnCoreNLP JVM takes ≤2 GB and each PhoBERT model about 0.6 GB in fp32 (about 1.2 GB for SYS-DL), so the demo fits easily. For the CRF grid search, run configs one at a time (or `n_jobs` ≤ 4) and close heavy apps.
 
-### 1b. EzyCloudX GPU setup (spec §8.1)
+### 1b. Original EzyCloudX GPU setup (historical option, not actual E1)
 1. **`scripts/setup_gpu.sh`** (in the repo). Run it on every new container: `bash scripts/setup_gpu.sh && source /root/venv/bin/activate`. It:
    - creates `/root/venv` from the image's Python 3.10, keeping it apart from the image's old conda environment (torch 2.2.1, pip 23, old brotli/zstandard, mismatched torchvision)
    - upgrades pip, installs `torch==2.14.1` from the cu126 index, then `requirements.txt`
@@ -299,7 +301,7 @@ Status: done. `streamlit run app/streamlit_app.py` serves the demo on `localhost
 - SYS-DL is listed in the selector and shows a "not available yet" notice until Phases 6–7. `pytest`: 56 passed.
 
 ## Phase 6: SYS-DL stage 1, PhoBERT token classification (Sun 08/11 – Mon 09/11)
-Write and debug the code on the laptop CPU (`--limit 200`, 1 epoch); run the full training on EzyCloudX (Phase 1b).
+Code/debug on the laptop CPU; full E1 actually completed on local Windows RTX 5060 Ti, not the original EzyCloudX plan. The historical debug notes remain below; no additional training is authorized by this completion update.
 
 1. **Data** (`models/phobert_token.py`)
    - Input is the segmented words, joined with spaces and keeping the `_`.
@@ -309,39 +311,47 @@ Write and debug the code on the laptop CPU (`--limit 200`, 1 epoch); run the ful
 2. **Decoding:** word tag → syllable tags (`B-X` becomes B on the first syllable and I on the rest), then BIO repair, then char offsets.
 3. **Training**
    - `AutoModelForTokenClassification` with 21 labels: `vinai/phobert-base`, lr 3e-5, 8 epochs, warmup 10%, `fp16=True`.
-   - Dynamic padding with `DataCollatorForTokenClassification`, never fixed padding to 256. Effective batch 16: batch 16, or batch 8 × `gradient_accumulation_steps=2` if the 3080 runs out of memory.
+   - Dynamic padding with `DataCollatorForTokenClassification`, never fixed padding to 256. Effective batch 16: batch 16, or batch 8 × `gradient_accumulation_steps=2` on OOM. The actual 5060 Ti E1 used batch 16 × accumulation 1 without OOM.
    - Select the checkpoint by **dev exact span F1 from your own metric** in inference mode: decode at the end of each epoch rather than using the Trainer's token-level metrics.
    - ⚠️ `transformers` v5 has changed some APIs, so check the Trainer and TrainingArguments arguments against the v5 docs instead of copying v4 tutorials.
 4. Run 3 seeds (42, 1234, 2026). Save the best checkpoint per seed.
-5. **If batch 8 × 2 still runs out of memory:** rent an RTX 3090 24 GB (11.000 đ/h); the code stays the same. Rerun all 3 seeds on the 3090, because the spec requires every PhoBERT run to use the same GPU type.
+5. **Historical contingency:** a larger GPU was planned if batch 8 × 2 failed. It was not needed for local E1. Any later hardware/config change must be recorded separately and applied consistently to every seed of that experiment.
 6. **Parallel suggestion:** while one of you does Phases 3–5, the other can write and debug the PhoBERT data and alignment code from day 4 on a 200-sentence subset. That way days 7–8 are spent only on training.
 
-**Done when:** E1 dev results for PhoBERT (mean ± std over 3 seeds) sit next to the CRF and the paper's "Aspect" row.
+**Done:** three-seed E1 dev results and checkpoint verification are available. The paper's test row is reference context only, not a direct comparison with dev.
 
-### Status (09/11)
-Code done and debugged on the laptop CPU; full GPU training is still to run.
+### Completed status (10/11; original debugging notes retained below)
+Full GPU E1 completed on local RTX 5060 Ti 16 GB, Windows 11, Python 3.10.21, torch 2.14.1+cu130, FP16. Seeds 42/1234/2026 each ran eight epochs and selected epoch 8. Exact micro-F1: 59.7879%, 59.0803%, 59.0991%; mean 59.3225% ± 0.4032 pp (sample std). All checkpoints passed independent full-dev re-evaluation. No test evaluation or new training in the publication audit.
+
+Source commit `d99b0184be10737e4b95b50bc6e1a642b7a4f51f` preserves the archived implementation; original run metadata remains `a9ff458-dirty` with digest `59560f64de4bc0d2201a4c4af505ea690453c25f246f0d9fbbcd00588644f793`. See the [manifest](../reports/e1_source_provenance.json) and [handoff](phase7-handoff.md).
+
+All best epochs are at the horizon. [Epoch analysis](phase6-e1-findings.md) recommends **considering a separately authorized fresh ten-epoch experiment**, not resuming/appending to the eight-epoch scheduler or replacing E1 with a higher dev score. Phase 7 can use the existing frozen eight-epoch checkpoints.
+
+CRF comparison: no clear PhoBERT advantage on exact micro/macro or partial micro F1 under the project's std heuristic; partial macro F1 passes the rule. This is not statistical significance. CRF precision is higher; PhoBERT recall is higher. STORAGE support is only 18 dev spans. The supplied split has one train/dev text overlap, retained and documented.
+
+Original implementation/debug notes:
 - `src/models/phobert_token.py` aligns tokens ↔ words ↔ subwords and trains with a plain PyTorch loop instead of the HF Trainer, because each epoch is scored on the inference-mode dev tokens, which the Trainer would not batch. `tests/test_phobert_token.py` covers alignment, decoding, a round trip over all splits, and checkpoint reload.
 - **Q-7:** the longest comment is 248 subwords, so no comment in any split is truncated at `max_length` 256.
 - **Debug run** (`--limit 200 --epochs 15`, CPU, seed 42): the first 3 epochs predict all `O` (F1 0), then dev exact micro-F1 climbs to 0.30 and partial micro-F1 to 0.62. This only shows the model learns; it is not a result.
 
-Commands for the GPU box (`data/processed/` copied over, from a clean commit so the results are not stamped `-dirty`):
+Historical invocation template (do not rerun automatically or reuse completed output names). Actual E1 ran on Windows with explicit `--allow-dirty --require-cuda`, a source snapshot and guarded paths; see the audit. A future clean-source run records its new commit, never rewrites historical metadata:
 ```bash
 for s in 42 1234 2026; do python scripts/04_train_stage1.py --model phobert --config configs/phobert_token.yaml --seed $s 2>&1 | tee logs/e1_phobert_$s.log; done
 python scripts/04_train_stage1.py --model phobert --config configs/phobert_token.yaml --summarize
 ```
 On OOM, add `--batch-size 8 --accumulation 2` and rerun every seed with the same settings: `--summarize` refuses seeds whose settings, GPU or commit differ. `--epochs` is for debugging only and saves under a `_debug` name.
 
-Before training, a real run stops if the tree has uncommitted code or config changes, or if the effective batch is not 16. While a seed trains, its best epoch is kept in `<checkpoint>.in_progress`; the real checkpoint and results are replaced only when the seed finishes, so a crash leaves the previous pair intact.
+Before full training, the tree must be clean unless `--allow-dirty` explicitly archives/hashes source; effective batch must be 16. `--require-cuda` forbids CPU fallback. The best epoch is kept in `<checkpoint>.in_progress`, reloaded and scored before publication. Directory replacement uses backup/rollback and bounded Windows retries, but its two renames are not one atomic transaction; final checkpoint and JSON publication are separate too. A kill between operations can leave a missing destination or mismatched checkpoint/result pair; preserve backup directories and verify consistency before recovery. This limitation does not invalidate the independently verified completed runs.
 
 ## Phase 7: SYS-DL stage 2 and end-to-end (Tue 10/11)
-Train on EzyCloudX, queuing jobs to fill whole 1-hour cycles. Delete the container only after the checkpoints and results are copied back to the laptop and checked.
+**Planned, not implemented:** train on the same local RTX 5060 Ti used for E1 unless later changed explicitly. Develop/test on Mac, transfer required weights separately with hash verification, and keep all E1 artifacts. No Stage 2 or E7 SYS-DL run has happened yet; use [phase7-handoff.md](phase7-handoff.md).
 
 1. **`models/phobert_seq.py`**
    - A pair input of aspect and the segmented span.
    - Suggestion: use Vietnamese aspect words PhoBERT knows (`pin`, `camera`, `thiết_kế`, `tính_năng`, `chung`, `hiệu_năng`, `giá`, `màn_hình`, `dịch_vụ phụ_kiện`, `bộ_nhớ`) rather than the English label names.
-   - 3–5 epochs, 3 seeds, selected by dev macro-F1.
+   - Specification range: 3–5 epochs, 3 seeds, selected by dev macro-F1 on **gold dev spans** (E2 oracle/diagnostic). Current `phobert_seq.yaml` requests 5 epochs; its training branch remains a stub. Implement and verify before authorizing full runs.
 2. **`predict(text, system="dl")`:** VnCoreNLP on the whole text → stage 1 → stage 2. Load VnCoreNLP once; it starts a JVM. On the GPU box there is no Java, so dev/test predictions read the inference-mode segmentation that `03_preprocess.py` precomputed on the laptop.
-3. **E7 for DL:** pair stage-1 seed *i* with stage-2 seed *i* to get 3 end-to-end runs, and report mean ± std.
+3. **E7 for DL:** pair stage-1 seed *i* with stage-2 seed *i* for three runs. Gold spans + Stage 2 is an oracle diagnostic. Genuine end-to-end uses Stage 1 **predicted** spans/aspects + Stage 2 polarity and scores exact/partial joint triples by original character offsets; report mean ± sample std. Never present gold-span polarity scores as pipeline performance.
 
 **Done when:** E2 and E7 are complete for both systems on dev.
 

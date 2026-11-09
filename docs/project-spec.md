@@ -4,11 +4,11 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản spec | v2.4 (2026-11-03: hạ tầng GPU thuê EzyCloudX RTX 3080; chốt phiên bản Python/torch/transformers; thêm `setup_gpu.sh`) |
+| Phiên bản spec | v2.5 (2026-11-10: ghi nhận E1 thực chạy RTX 5060 Ti cục bộ; giữ lịch sử kế hoạch cloud v2.4 và provenance E1) |
 | Căn cứ | Đề bài *Course Project: Natural Language Processing*, HK1 2026–2027, Khoa KH&KT Máy tính, ĐH Bách Khoa TP.HCM, GVHD TS. Trương Vĩnh Lân, **v1.1** (file `mlAssignments_v1.1_english.pdf`) |
 | Hướng trong đề | 3.2 Information Extraction (gán nhãn chuỗi) + 3.1 Text Classification (phân loại cảm xúc) |
 | Thời lượng | 2026-11-02 → **2026-11-15 (deadline)**, 14 ngày |
-| Nhóm | 2 thành viên; không thuyết trình; GPU thuê theo giờ trên **EzyCloudX** (RTX 3080 10 GB, mục 8.1) |
+| Nhóm | 2 thành viên; không thuyết trình; E1 thực chạy **RTX 5060 Ti 16 GB cục bộ**; RTX 3080 EzyCloudX là kế hoạch cloud ban đầu (mục 8.1) |
 | Báo cáo | **LaTeX, tiếng Anh, ngắn gọn** |
 
 Quy tắc dùng tài liệu này:
@@ -339,9 +339,9 @@ Lưu ý triển khai PhoBERT:
 - Subword: chỉ subword đầu của mỗi từ mang nhãn, các subword còn lại gán `-100` (bỏ qua khi tính loss).
 - Giải mã: nhãn dự đoán theo từ → âm tiết → offset ký tự gốc.
 - Sửa chuỗi BIO không hợp lệ (I đứng sau O) theo quy tắc chuẩn: coi I mở đầu một span mới. Ghi rõ quy tắc trong báo cáo.
-- Huấn luyện trên **GPU thuê RTX 3080 10 GB** (mục 8.1); lưu checkpoint tốt nhất theo dev F1 rồi tải về laptop.
-- **Giới hạn VRAM 10 GB:** luôn bật `fp16=True` và **dynamic padding** (`DataCollatorForTokenClassification` / `DataCollatorWithPadding`), không pad cố định 256. Bắt đầu với batch 16; nếu OOM thì dùng **batch 8 × `gradient_accumulation_steps=2`** (batch hiệu dụng vẫn 16). Ghi cấu hình thực tế vào báo cáo.
-- Debug trên laptop (CPU, `--limit` nhỏ, 1 epoch) trước khi thuê GPU.
+- E1 đã huấn luyện trên **RTX 5060 Ti 16 GB cục bộ**, Windows 11, Python 3.10.21, torch 2.14.1+cu130, CUDA FP16; 3 seed × 8 epoch. Phase 7 dự kiến dùng cùng máy/GPU. RTX 3080 cloud ở mục 8.1 là kế hoạch ban đầu; không phải baseline E1 đã quan sát. Giữ checkpoint tốt nhất theo dev F1 và chuyển riêng sang laptop khi cần.
+- **Kế hoạch cloud ban đầu có giới hạn VRAM 10 GB (E1 cục bộ thực tế 16 GB):** luôn bật `fp16=True` và **dynamic padding** (`DataCollatorForTokenClassification` / `DataCollatorWithPadding`), không pad cố định 256. Bắt đầu với batch 16; nếu OOM thì dùng **batch 8 × `gradient_accumulation_steps=2`** (batch hiệu dụng vẫn 16). Ghi cấu hình thực tế vào báo cáo.
+- Debug trên laptop (CPU, `--limit` nhỏ, 1 epoch) trước full GPU training; kế hoạch thuê GPU đã được thay bằng máy cục bộ cho E1.
 
 ### 5.6 Suy luận end-to-end (`src/pipeline/predict.py`)
 
@@ -368,7 +368,7 @@ Yêu cầu:
 
 ## 6. Thí nghiệm
 
-Mọi thí nghiệm: chọn siêu tham số trên **dev**; **test chỉ dùng một lần ở cuối** cho cấu hình đã chốt. PhoBERT chạy **3 seed** (42, 1234, 2026), báo cáo mean ± std. Mô hình ML tất định chạy 1 lần. Mọi lần chạy PhoBERT dùng **cùng một loại GPU** (RTX 3080) để mean ± std nhất quán.
+Mọi thí nghiệm: chọn siêu tham số trên **dev**; **test chỉ dùng một lần ở cuối** cho cấu hình đã chốt. PhoBERT chạy **3 seed** (42, 1234, 2026), báo cáo mean ± std. Mô hình ML tất định chạy 1 lần. Các seed trong một thí nghiệm PhoBERT dùng **cùng một loại GPU** để mean ± std nhất quán. E1 thực tế dùng RTX 5060 Ti 16 GB; Phase 7 dự kiến cùng GPU. RTX 3080 là kế hoạch cloud ban đầu, không trộn với các run E1 cục bộ.
 
 | ID | Câu hỏi | Thiết lập | Chỉ số chính | Ưu tiên |
 |---|---|---|---|---|
@@ -415,7 +415,11 @@ Mọi so sánh quy về **span theo offset ký tự trên văn bản gốc**, sa
 
 ### 7.4 Độ ổn định
 
-- 3 seed cho PhoBERT, báo cáo mean ± std. Chỉ kết luận "A tốt hơn B" khi chênh lệch lớn hơn độ lệch chuẩn.
+- 3 seed cho PhoBERT, báo cáo mean ± sample std (n−1). Quy tắc dự án chỉ gọi lợi thế rõ khi chênh lệch trung bình lớn hơn std giữa seed; đây là heuristic mô tả, **không chứng minh ý nghĩa thống kê**.
+- E1 dev: exact micro F1 59,3225 ± 0,4032 điểm phần trăm; CRF 59,0600. Chưa có lợi thế PhoBERT rõ theo heuristic cho exact micro/macro F1 và partial micro F1; partial macro F1 có lợi thế theo quy tắc đó. Precision exact của CRF cao hơn; recall của PhoBERT cao hơn.
+- STORAGE chỉ có 18 gold span trên dev (PhoBERT F1 46,85 ± 11,32 điểm phần trăm); không kết luận mạnh cho nhãn này. Có 1 văn bản trùng train/dev và 4 bản sao dư trong train; giữ nguyên official split và ghi hạn chế leakage.
+- Dòng bài gốc là **test**; E1 hiện tại là **dev**, có sửa offset P3. Chỉ đặt làm ngữ cảnh, không suy ra thứ hạng trực tiếp hoặc chiến thắng so với bài gốc.
+- Cả 3 seed chọn epoch 8; xem [phân tích hội tụ](phase6-e1-findings.md). Có cơ sở cân nhắc thí nghiệm 10 epoch mới khi được cho phép, không tự nối thêm vào scheduler 8 epoch hay thay kết quả E1 hiện có.
 
 ### 7.5 Error analysis [MUST]
 
@@ -481,14 +485,14 @@ visd4sa-span/
 
 Quy tắc tái lập:
 - Seed cố định cho `random`, `numpy`, `torch`, và trong `transformers`.
-- **Phiên bản đã chốt** (kiểm tra chạy được trên GPU ngày 2026-11-03):
+- **Phiên bản E1 thực tế, kiểm tra 09–10/11/2026** (ghi chú cloud 03/11 giữ ở lịch sử mục 8.1):
 
 | Thành phần | Phiên bản | Ghi chú |
 |---|---|---|
-| Python | **3.10** | Python của image `pytorch/pytorch:latest` trên EzyCloudX. Laptop cũng dùng 3.10 để kết quả và demo khớp |
-| `torch` | **2.14.1+cu126** | Cài từ `https://download.pytorch.org/whl/cu126`; không ghi trong `requirements.txt` |
+| Python | **3.10.21** | Windows local `.venv`; Mac development giữ Python 3.10, xác minh runtime riêng |
+| `torch` | **2.14.1+cu130** | E1 Windows: `https://download.pytorch.org/whl/cu130`; CUDA runtime 13.0; Mac cài wheel CPU phù hợp, không dùng wheel CUDA Windows |
 | `transformers` | **5.20.2** | Bản mới nhất còn hỗ trợ Python 3.10 (từ 5.21.0 yêu cầu Python ≥ 3.11). Thay cho 5.22.1 ở v2.3 |
-| Driver GPU | 610.43.02 | Hỗ trợ CUDA tới 13.3 |
+| Driver GPU | **610.88** | RTX 5060 Ti, compute capability 12.0; driver CUDA UMD 13.3; đã kiểm tra kernel/FP16 thực tế |
 
 - Các gói còn lại (`sklearn-crfsuite` 0.5.0, `seqeval` 1.2.2, `py_vncorenlp` 0.1.4, `underthesea` 9.5.0, `scikit-learn`, `streamlit`) chốt phiên bản trong `requirements.txt` khi dựng repo, và kiểm tra cài được trên Python 3.10. `transformers` v5 khác API v4: đọc tài liệu v5 thay vì chép code mẫu cũ.
 - `py_vncorenlp` cần Java (JDK), chỉ trên laptop (mục 5.3).
@@ -499,7 +503,13 @@ Quy tắc tái lập:
   - `span_metrics`: các ca nhỏ tính tay cho exact, partial, ghép 1–1, micro/macro.
 - Checkpoint **không đưa vào bản nộp** (quá nặng). Sau mỗi lần train, tải checkpoint tốt nhất của mỗi bước về laptop (dùng cho demo). README ghi cách tái huấn luyện và cách chạy demo.
 
-### 8.1 Hạ tầng GPU (EzyCloudX)
+### 8.1 Hạ tầng GPU: thực tế E1 và kế hoạch cloud lịch sử
+
+**E1 hoàn tất 09–10/11/2026:** RTX 5060 Ti 16 GB cục bộ, Windows 11, Python 3.10.21, torch 2.14.1+cu130, FP16, batch 16, lr 3e-5, 8 epoch, seed 42/1234/2026. Best epoch cả ba = 8, exact micro F1 dev = 59,7879 / 59,0803 / 59,0991%; mean ± sample std = 59,3225 ± 0,4032 điểm phần trăm. Checkpoint và dev re-evaluation đã kiểm tra. [Audit](../reports/local_gpu_training_audit.md), [manifest](../reports/e1_source_provenance.json), [handoff](phase7-handoff.md).
+
+**Phase 7 dự kiến:** cùng RTX 5060 Ti cục bộ; Mac dùng phát triển/kiểm thử và nhận checkpoint riêng. Stage 2 chưa triển khai, chưa có kết quả E2/E7 SYS-DL.
+
+**Phần dưới là kế hoạch cloud ban đầu / ghi chú setup và smoke-test lịch sử, không phải một baseline E1 RTX 3080 đã hoàn tất.** Các ghi chú smoke-test trước đây không được tái kiểm định trong lần xuất bản này.
 
 | Mục | Giá trị |
 |---|---|
@@ -538,7 +548,7 @@ Dàn ý (đúng 8 mục của đề), kèm độ dài gợi ý:
 2. **Related Work** (~0,3 trang): ABSA và span detection; bài gốc UIT-ViSD4SA; CRF cho sequence labeling; PhoBERT. Chỉ trích dẫn tài liệu nhóm đã đọc.
 3. **Dataset Description** (~1 trang): nguồn, license, kích thước, phân bố, một ví dụ, kiểm định chất lượng (rút gọn mục 3.5).
 4. **Methodology** (~1,5 trang): định nghĩa bài toán, hình pipeline, bảng 4 kỹ thuật tiền xử lý **kèm lý do**, 3 biểu diễn, 2 hệ thống.
-5. **Experiments** (~0,5 trang): thiết lập, siêu tham số, seed, phần cứng (RTX 3080 10 GB; phiên bản từ `reports/env.txt`), chỉ số.
+5. **Experiments** (~0,5 trang): thiết lập, siêu tham số, seed, phần cứng thực chạy (E1: RTX 5060 Ti 16 GB, Python 3.10.21, torch 2.14.1+cu130; audit/manifest E1), chỉ số; phân biệt với kế hoạch cloud RTX 3080.
 6. **Results** (~1,5 trang): bảng E1 (kèm dòng bài gốc), bảng E2 + confusion matrix, bảng E7, ablation E5, F1 theo khía cạnh.
 7. **Error Analysis** (~1 trang): bảng loại lỗi SYS-ML vs SYS-DL, ví dụ thật, nguyên nhân.
 8. **Conclusion** (~0,3 trang): kết quả chính, hạn chế (miền điện thoại, dataset 2021, câu dính liền, nhãn thưa, không chuẩn hoá teencode), hướng phát triển.
@@ -574,8 +584,8 @@ Phụ lục tuỳ chọn: hướng dẫn chạy code, ảnh màn hình demo.
 | 4 | T5 05/11 | SYS-ML bước 1: CRF, chọn c1/c2 trên dev | Kết quả dev E1 (CRF) | MUST |
 | 5 | T6 06/11 | SYS-ML bước 2: majority + LR (E6 kèm theo); `predict.py` cho SYS-ML; E7 cho SYS-ML | Kết quả dev E2, E7 (ML). **Mốc an toàn** | MUST |
 | 6 | T7 07/11 | Bản đầu web demo với SYS-ML (khung giao diện, tô màu span); **viết script PhoBERT và chạy thử trên CPU laptop** (`--limit`, 1 epoch) | App chạy local với SYS-ML; script PhoBERT chạy được | MUST |
-| 7–8 | CN 08/11 – T2 09/11 | **Thuê GPU**: SYS-DL bước 1, PhoBERT, 3 seed | Kết quả dev E1 đầy đủ; checkpoint tải về laptop | MUST |
-| 9 | T3 10/11 | **Thuê GPU**: SYS-DL bước 2, PhoBERT, 3 seed; `predict.py` cho SYS-DL; E7 cho SYS-DL | E2, E7 đầy đủ | MUST |
+| 7–8 | CN 08/11 – T3 10/11 | SYS-DL bước 1, 3 seed; **thực chạy RTX 5060 Ti cục bộ** | ✅ E1 dev đủ 8 epoch/seed; checkpoint local verified; mean F1 59,3225 ± 0,4032 pp | MUST |
+| 9 | T3 10/11 (kế hoạch) | SYS-DL bước 2, 3 seed; `predict.py` và E7; dự kiến RTX 5060 Ti cục bộ | Chưa triển khai; mục tiêu E2/E7 dev đầy đủ | MUST |
 | 10 | T4 11/11 | Ablation E5 (a)(b) (CRF, laptop); gắn SYS-DL vào web demo, hiển thị hai hệ thống cạnh nhau | Bảng ablation; demo hoàn chỉnh | MUST / SHOULD |
 | 11 | T5 12/11 | Chốt cấu hình, **chạy test một lần** (PhoBERT trên GPU nếu CPU laptop quá chậm); error analysis trên dev; xuất bảng/hình LaTeX; ảnh màn hình demo | Bảng test; `dev_errors_*.csv`; `reports/tables/*.tex` | MUST |
 | 12 | T6 13/11 | Khung LaTeX; viết mục 1–4 | Bản nháp mục 1–4 | MUST |
@@ -614,7 +624,7 @@ Mốc an toàn: **cuối ngày 5 (06/11) phải có SYS-ML chạy end-to-end tr�
 | Q2 | Số thành viên? | **2 người**; không chia việc; phụ lục ghi cả hai 100% | Đã chốt |
 | Q3 | Thuyết trình? Định dạng, ngôn ngữ báo cáo? | **Không thuyết trình.** Báo cáo **LaTeX, tiếng Anh, ngắn gọn** | Đã chốt |
 | Q4 | Thiếu mục 5.3 trong đề? | **Lỗi đánh máy** | Đã chốt |
-| Q5 | GPU? | **Thuê GPU cloud EzyCloudX**: Docker RTX 3080 10 GB, 6.700 đ/giờ, chỉ thuê các ngày train PhoBERT. CRF, LR, tiền xử lý và demo chạy trên laptop. Chi tiết mục 8.1 (cập nhật 2026-11-03, thay cho "có GPU riêng") | Đã chốt |
+| Q5 | GPU? | E1 đã chạy RTX 5060 Ti 16 GB cục bộ; Phase 7 dự kiến cùng máy. Kế hoạch EzyCloudX RTX 3080 ngày 03/11 được giữ làm lịch sử ở mục 8.1; không có baseline E1 cloud trong artifact hiện tại. Mac dùng phát triển/demo | Cập nhật 2026-11-10 |
 | Q6 | 62,76% của bài gốc tính thế nào? | Macro-F1 thiết lập **chỉ khía cạnh**, khớp span **tuyệt đối**, cấp âm tiết. So với exact span F1 bước 1. Chi tiết mục 4.3 | Đã chốt |
 | Q7 | Công cụ tách từ? | **VnCoreNLP RDRSegmenter**; dự phòng `underthesea` | Đã chốt |
 | Q8 | Gộp STORAGE? | **Không gộp** | Đã chốt |
@@ -650,3 +660,4 @@ Câu hỏi mới:
 | 2026-11-03 | **Cập nhật số liệu Q-3** theo script: 1.024 span cắt từ (thay ~1.141), Q-3a 836 biên, Q-3b 160 biên; Q-4 raw 1.024 < NFC 1.618 < NFD 28.838 | Số cũ không tái lập được với định nghĩa ký tự chữ/số nào (`isalnum` cho 1.021, đếm theo biên cho 1.173); mọi số trong báo cáo phải sinh từ script |
 | 2026-11-03 | **Mở rộng lưới CRF:** c2 thêm {1; 2} (15 cấu hình) | Cấu hình tốt nhất của lưới 3×3 (c1 = 0,1; c2 = 0,5) nằm ở biên; c2 = 1 và 2 đều kém hơn trên dev, nên lựa chọn giữ nguyên |
 | 2026-11-03 | **Mở rộng lưới LR:** C thêm {30; 100} (10 cấu hình) | C = 10 nằm ở biên lưới; C = 30 và 100 không tốt hơn trên dev nên giữ C = 10, không class weight. Đây không phải tối ưu rõ ràng bên trong lưới: macro-F1 gần như phẳng với C = 10–100 (chênh lệch cỡ nhiễu số) và C = 100 lại nằm ở biên mới, nên coi C ≥ 10 là vùng bằng phẳng. Số liệu: `reports/tables/dev_ml_e6_class_weight.csv` |
+| 2026-11-10 | **Ghi nhận E1 thực tế:** RTX 5060 Ti local, Python 3.10.21, torch 2.14.1+cu130, 3 seed × 8 epoch | Giữ nguyên metadata `a9ff458-dirty`, liên kết source commit và digest bằng manifest; Phase 7 dự kiến cùng GPU; không dùng test |
