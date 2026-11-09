@@ -53,29 +53,35 @@ def _ml_models(system: System, models: MLModels | None) -> MLModels:
 def predict_spans(texts: Sequence[str], system: System = "ml",
                   models: MLModels | None = None) -> list[list[tuple[int, int, str]]]:
     """Stage 1: (start, end, aspect) per comment, offsets on the raw text."""
-    crf = _ml_models(system, models).crf
-    tokens = [tokenize(text) for text in texts]
-    feats = [sent_features(normalize_tokens(toks), [(t.start, t.end) for t in toks]) for toks in tokens]
-    return [bio_to_spans(toks, tags) for toks, tags in zip(tokens, crf.predict(feats))]
+    return _spans(texts, _ml_models(system, models))
 
 
 def predict_polarity(texts: Sequence[str], spans: Sequence[Sequence], system: System = "ml",
                      models: MLModels | None = None) -> list[list[list]]:
     """Stage 2 on given spans (gold for oracle mode, predicted for pipeline mode).
     Returns [[start, end, "ASPECT#POLARITY"], ...] per comment."""
-    lr = _ml_models(system, models).lr
+    return _polarity(texts, spans, _ml_models(system, models))
+
+
+def predict_batch(texts: Sequence[str], system: System = "ml", models: MLModels | None = None) -> list[list[list]]:
+    models = _ml_models(system, models)  # resolved once: both stages use the same models
+    return _polarity(texts, _spans(texts, models), models)
+
+
+def _spans(texts: Sequence[str], models: MLModels) -> list[list[tuple[int, int, str]]]:
+    tokens = [tokenize(text) for text in texts]
+    feats = [sent_features(normalize_tokens(toks), [(t.start, t.end) for t in toks]) for toks in tokens]
+    return [bio_to_spans(toks, tags) for toks, tags in zip(tokens, models.crf.predict(feats))]
+
+
+def _polarity(texts: Sequence[str], spans: Sequence[Sequence], models: MLModels) -> list[list[list]]:
     inputs = [span_inputs(text, doc) for text, doc in zip(texts, spans)]
     flat = [x for doc in inputs for x in doc]
-    polarities = iter(lr.predict(flat) if flat else [])
+    polarities = iter(models.lr.predict(flat) if flat else [])
     return [
         [[s, e, f"{label.split('#')[0]}#{next(polarities)}"] for s, e, label in doc]
         for doc in spans
     ]
-
-
-def predict_batch(texts: Sequence[str], system: System = "ml", models: MLModels | None = None) -> list[list[list]]:
-    models = _ml_models(system, models)  # once, so both stages use the same models
-    return predict_polarity(texts, predict_spans(texts, system, models), system, models)
 
 
 def predict(text: str, system: System = "ml", models: MLModels | None = None) -> list[list]:

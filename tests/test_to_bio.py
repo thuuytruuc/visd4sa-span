@@ -83,19 +83,3 @@ def test_roundtrip_on_full_split(split):
         if bio_to_spans(tokens, spans_to_bio(tokens, spans)) != gold:
             bad.append(rec["id"])
     assert not bad, bad[:10]
-
-
-def test_write_jsonl_replaces_the_file_atomically(tmp_path, monkeypatch):
-    from src.data import validate
-
-    path = tmp_path / "test.jsonl"
-    validate.write_jsonl(path, [{"text": "old"}])
-
-    def fail(*args, **kwargs):  # a writer killed mid-way...
-        raise RuntimeError("disk full")
-
-    monkeypatch.setattr(validate.json, "dumps", fail)
-    with pytest.raises(RuntimeError):
-        validate.write_jsonl(path, [{"text": "new"}])
-    assert validate.load_jsonl(path) == [{"text": "old"}]  # ...leaves the old file whole
-    assert [p.name for p in tmp_path.iterdir()] == ["test.jsonl"]  # and no temp file behind

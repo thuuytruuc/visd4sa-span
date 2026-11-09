@@ -1,15 +1,22 @@
-"""Shared helpers: device selection, seeding and run logging (spec §8)."""
+"""Shared helpers: device selection, seeding, run logging (spec §8) and atomic file writes."""
+import contextlib
 import json
 import os
 import random
+import shutil
+import stat
 import subprocess
+import time
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import IO, Iterator
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "reports" / "results"
+_WINDOWS = os.name == "nt"  # module-level, so tests can exercise the Windows paths
 
 
 def get_device(allow_mps: bool = False) -> str:
@@ -37,10 +44,10 @@ def set_seed(seed: int) -> None:
 
 
 def git_commit() -> str:
-    """HEAD, with a "-dirty" suffix when code or configs differ from it (generated reports/ are not counted)."""
+    """HEAD, with a "-dirty" suffix when code or configs differ from it (reports/ and .claude/ are not counted)."""
     try:
         head = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
-        changes = subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!reports"], cwd=ROOT, text=True)
+        changes = subprocess.check_output(["git", "status", "--porcelain", "--", ".", ":!reports", ":!.claude"], cwd=ROOT, text=True)
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return f"{head}-dirty" if changes.strip() else head
@@ -63,7 +70,6 @@ def grid_edges(selected: dict, grid: dict) -> list[str]:
 
 def save_run(name: str, config: dict, metrics: dict) -> Path:
     """Write config + commit hash + metrics to reports/results/<name>.json."""
-    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     path = RESULTS_DIR / f"{name}.json"
     record = {
         "name": name,
@@ -72,5 +78,56 @@ def save_run(name: str, config: dict, metrics: dict) -> Path:
         "config": config,
         "metrics": metrics,
     }
-    path.write_text(json.dumps(record, ensure_ascii=False, indent=2))
+    with atomic_write(path) as f:
+        f.write(json.dumps(record, ensure_ascii=False, indent=2))
     return path
+
+
+@contextlib.contextmanager
+def atomic_write(path: str | Path, binary: bool = False) -> Iterator[IO]:
+    """Open `path` for writing so readers (the running web demo, another script) see the old file or the
+    new one, never a partial one, even after a crash: the content goes to a temp file next to it, is synced
+    to disk, then renamed over `path`. If the block raises, `path` is untouched.
+
+    A symlink at `path` is written through, and an existing file keeps its permissions.
+    """
+    path = Path(path).resolve()  # the real file, so a symlink is kept and the replace stays on its filesystem
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")  # unique per call, even across threads
+    try:
+        # "x": exclusive; created with the usual umask permissions
+        with open(tmp, "xb") if binary else open(tmp, "x", encoding="utf-8") as f:
+            yield f
+            f.flush()
+            os.fsync(f.fileno())  # data on disk before the rename, so a crash can't leave an empty file
+        if path.exists():
+            shutil.copymode(path, tmp)
+        _replace(tmp, path)
+    finally:
+        # Gone after a successful replace. On failure, never let cleanup hide the real error (a temp file
+        # held open by antivirus on Windows, say). At worst a hidden, git-ignored *.tmp file stays behind.
+        with contextlib.suppress(OSError):
+            _unlink(tmp)
+
+
+def _unlink(path: Path) -> None:
+    """Delete a file, even a read-only one on Windows (copymode can make the temp file read-only)."""
+    try:
+        path.unlink()
+    except PermissionError:
+        if not _WINDOWS:
+            raise
+        path.chmod(stat.S_IWRITE)  # Windows refuses to delete read-only files; POSIX never needs this
+        path.unlink()
+
+
+def _replace(src: Path, dst: Path, attempts: int = 10) -> None:
+    """os.replace, retried on Windows, where it fails while another process (the demo) has `dst` open."""
+    for attempt in range(attempts):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if not _WINDOWS or attempt == attempts - 1:
+                raise
+            time.sleep(0.1)

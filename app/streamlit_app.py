@@ -26,6 +26,7 @@ SYSTEMS = {
 
 
 class LoadedSystem(NamedTuple):
+    system: str  # "ml" or "dl": what `models` are for
     models: pipeline.MLModels
     load_seconds: float
     version: str  # unique per load: run_prediction's cache key, so older models' predictions are never reused
@@ -42,18 +43,18 @@ def load_system(system: str) -> LoadedSystem:
         raise NotImplementedError("SYS-DL is not trained yet (Phases 6-7).")
     start = time.perf_counter()
     models = pipeline.read_ml()
-    return LoadedSystem(models, time.perf_counter() - start, uuid.uuid4().hex)
+    return LoadedSystem(system, models, time.perf_counter() - start, uuid.uuid4().hex)
 
 
 @st.cache_data(show_spinner=False, max_entries=256, hash_funcs={LoadedSystem: lambda loaded: loaded.version})
-def run_prediction(text: str, system: str, loaded: LoadedSystem) -> tuple[list[list], float]:
+def run_prediction(text: str, loaded: LoadedSystem) -> tuple[list[list], float]:
     """Spans and inference time (ms) for one comment, so reruns from other widgets reuse them.
 
     `loaded` is keyed by its version: reloaded models never reuse predictions from the old ones.
     The models are shared by all sessions; CRFTagger.predict is thread-safe.
     """
     start = time.perf_counter()
-    spans = pipeline.predict(text, system=system, models=loaded.models)
+    spans = pipeline.predict(text, system=loaded.system, models=loaded.models)
     return spans, (time.perf_counter() - start) * 1000
 
 
@@ -127,7 +128,7 @@ except Exception as err:  # corrupt checkpoint, library version mismatch, ...
     st.stop()
 
 try:
-    spans, elapsed_ms = run_prediction(text, system, loaded)
+    spans, elapsed_ms = run_prediction(text, loaded)
 except Exception as err:
     st.error(f"Prediction failed: {type(err).__name__}: {err}")
     st.stop()

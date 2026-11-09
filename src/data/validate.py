@@ -3,13 +3,14 @@
 Offsets always refer to the raw text (Q-4); nothing here normalizes the text itself.
 """
 import json
-import os
 import statistics
 import unicodedata
 from collections import Counter
 from pathlib import Path
 
 import regex
+
+from src.utils import atomic_write
 
 ASPECTS = (
     "BATTERY", "CAMERA", "DESIGN", "FEATURES", "GENERAL",
@@ -28,17 +29,10 @@ def load_jsonl(path: str | Path) -> list[dict]:
 
 
 def write_jsonl(path: str | Path, records: list[dict]) -> None:
-    """Write atomically: readers (the running web demo) see the old file or the new one, never a partial one."""
-    path = Path(path)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-    try:
-        with open(tmp, "w", encoding="utf-8") as f:
-            for rec in records:
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
-        os.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
+    """Atomic (see atomic_write): readers never see a partial file."""
+    with atomic_write(path) as f:
+        for rec in records:
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def is_word_char(ch: str) -> bool:
