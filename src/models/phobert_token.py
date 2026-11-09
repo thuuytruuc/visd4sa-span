@@ -132,27 +132,37 @@ class PhoBERTTagger:
         return cls(model, tokenizer, device, max_length, batch_size, fp16)
 
 
+def replace_dir(src: str | Path, dst: str | Path) -> None:
+    """Move the finished directory `src` to `dst`, replacing it.
+
+    If the move fails, `dst` is put back. The previous `dst` is deleted only once the new one is in place, so if
+    even putting it back fails, or a hard kill lands between the two renames, it survives in a hidden `.old.tmp`
+    directory beside `dst`.
+    """
+    src, dst = Path(src).resolve(), Path(dst).resolve()
+    old = dst.with_name(f".{dst.name}.{uuid.uuid4().hex}.old.tmp")
+    if dst.exists():
+        os.replace(dst, old)
+    try:
+        os.replace(src, dst)
+    except BaseException:
+        if old.exists():
+            os.replace(old, dst)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+
+
 def save_checkpoint(tagger: PhoBERTTagger, out_dir: str | Path) -> None:
-    """Replace `out_dir`. If saving fails, the previous best checkpoint stays in place. A directory swap takes
-    two renames, so a hard kill in the instant between them leaves it in a hidden `.old.tmp` directory beside `out_dir`."""
+    """Replace `out_dir`. If saving fails, the previous best checkpoint stays in place (see `replace_dir`)."""
     out_dir = Path(out_dir).resolve()
     out_dir.parent.mkdir(parents=True, exist_ok=True)
-    token = uuid.uuid4().hex
-    tmp, old = out_dir.with_name(f".{out_dir.name}.{token}.tmp"), out_dir.with_name(f".{out_dir.name}.{token}.old.tmp")
+    tmp = out_dir.with_name(f".{out_dir.name}.{uuid.uuid4().hex}.tmp")
     try:
         tagger.model.save_pretrained(tmp)
         tagger.tokenizer.save_pretrained(tmp)
-        if out_dir.exists():
-            os.replace(out_dir, old)
-        try:
-            os.replace(tmp, out_dir)
-        except BaseException:
-            if old.exists():
-                os.replace(old, out_dir)
-            raise
+        replace_dir(tmp, out_dir)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
-        shutil.rmtree(old, ignore_errors=True)
 
 
 def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, out_dir: str | Path,

@@ -5,10 +5,12 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.data.to_bio import TAGS, bio_to_spans
-from src.data.tokenize import Token
-from src.data.validate import load_jsonl
-from src.models.phobert_token import (
+pytest.importorskip("torch")  # deliberately not in requirements.txt
+
+from src.data.to_bio import TAGS, bio_to_spans  # noqa: E402
+from src.data.tokenize import Token  # noqa: E402
+from src.data.validate import load_jsonl  # noqa: E402
+from src.models.phobert_token import (  # noqa: E402
     IGNORE_INDEX,
     LABEL2ID,
     PhoBERTTagger,
@@ -20,7 +22,7 @@ from src.models.phobert_token import (
     training_example,
     word_tags_to_tags,
 )
-from src.utils import seed_run_problems
+from src.utils import seed_run_problems  # noqa: E402
 
 PROCESSED = Path(__file__).resolve().parents[1] / "data" / "processed"
 
@@ -104,6 +106,25 @@ def test_failed_swap_keeps_the_previous_checkpoint(tmp_path, monkeypatch):
     monkeypatch.undo()
     assert (out / "weights").read_text() == "best so far"
     assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_failed_restore_leaves_the_previous_checkpoint_on_disk(tmp_path, monkeypatch):
+    out = tmp_path / "ckpt"
+    save_checkpoint(_saved("best so far"), out)
+    real_replace, calls = os.replace, []
+
+    def fail_after_moving_aside(src, dst):
+        calls.append(dst)
+        if len(calls) >= 2:
+            raise OSError("disk failing")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", fail_after_moving_aside)
+    with pytest.raises(OSError):
+        save_checkpoint(_saved("new"), out)
+    monkeypatch.undo()
+    kept = list(tmp_path.glob(".*.old.tmp"))
+    assert len(kept) == 1 and (kept[0] / "weights").read_text() == "best so far"
 
 
 def _run(seed=42, commit="abc", **config):

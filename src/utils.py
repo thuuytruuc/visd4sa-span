@@ -68,13 +68,15 @@ def grid_edges(selected: dict, grid: dict) -> list[str]:
     return edges
 
 
-def save_run(name: str, config: dict, metrics: dict) -> Path:
-    """Write config + commit hash + metrics to reports/results/<name>.json."""
+def save_run(name: str, config: dict, metrics: dict, commit: str | None = None) -> Path:
+    """Write config + commit hash + metrics to reports/results/<name>.json.
+
+    A long run passes the `commit` it read before starting, because HEAD can move while it trains."""
     path = RESULTS_DIR / f"{name}.json"
     record = {
         "name": name,
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": git_commit(),
+        "commit": commit or git_commit(),
         "config": config,
         "metrics": metrics,
     }

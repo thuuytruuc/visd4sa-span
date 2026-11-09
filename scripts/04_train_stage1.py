@@ -29,11 +29,12 @@ from src.data.tokenize import Token  # noqa: E402
 from src.data.validate import ASPECTS, load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
 from src.eval.tables import PAPER, percent, write_table  # noqa: E402
-from src.utils import RESULTS_DIR, ROOT, atomic_write, grid_edges, save_run, seed_run_problems  # noqa: E402
+from src.utils import RESULTS_DIR, ROOT, atomic_write, git_commit, grid_edges, save_run, seed_run_problems  # noqa: E402
 
 PROCESSED = ROOT / "data" / "processed"
 CHECKPOINTS = ROOT / "checkpoints"
 TABLES = ROOT / "reports" / "tables"
+EFFECTIVE_BATCH = 16  # spec §5.5: batch 16, or 8 x 2 accumulation on OOM
 
 
 def decode(records: list[dict], tags: list[list[str]], mode: str) -> list[list[tuple]]:
@@ -119,15 +120,22 @@ def run_phobert(config: dict, args) -> None:
     import torch
     from transformers import AutoModelForTokenClassification, AutoTokenizer
 
-    from src.models.phobert_token import ID2LABEL, LABEL2ID, PhoBERTTagger, encode_cached, fit
+    from src.models.phobert_token import ID2LABEL, LABEL2ID, PhoBERTTagger, encode_cached, fit, replace_dir
     from src.utils import get_device, set_seed
 
     overrides = {"epochs": args.epochs, "batch_size": args.batch_size, "gradient_accumulation_steps": args.accumulation}
     config = {**config, **{k: v for k, v in overrides.items() if v is not None}}
     debug = args.limit is not None or args.epochs is not None  # never overwrites a real seed's checkpoint or results
-    stem = f"phobert_token_seed{args.seed}{'_debug' if debug else ''}"
-    out_dir = CHECKPOINTS / stem
-    name = args.name or f"e1_phobert_dev_{args.seed}{'_debug' if debug else ''}"
+    suffix = "_debug" if debug else ""
+    name = args.name or f"e1_phobert_dev_{args.seed}{suffix}"
+    out_dir = CHECKPOINTS / (args.name or f"phobert_token_seed{args.seed}{suffix}")
+    working = out_dir.with_name(f"{out_dir.name}.in_progress")  # out_dir only ever holds a finished run
+    commit = git_commit()  # read now: HEAD can move during a long run
+    effective_batch = config["batch_size"] * config["gradient_accumulation_steps"]
+    if not debug and commit.endswith("-dirty"):
+        sys.exit("uncommitted code or config changes: commit them first, or results can't be traced to the code (--limit or --epochs for a debug run)")
+    if not debug and effective_batch != EFFECTIVE_BATCH:
+        sys.exit(f"effective batch is {effective_batch}, but spec §5.5 needs {EFFECTIVE_BATCH}: use batch 16, or --batch-size 8 --accumulation 2")
 
     set_seed(args.seed)
     device = get_device()
@@ -143,7 +151,7 @@ def run_phobert(config: dict, args) -> None:
           f"batch {config['batch_size']} x {config['gradient_accumulation_steps']}", flush=True)
 
     t0 = time.perf_counter()
-    result = fit(PhoBERTTagger(model, tokenizer, **tagger_args), train, config, args.seed, out_dir,
+    result = fit(PhoBERTTagger(model, tokenizer, **tagger_args), train, config, args.seed, working,
                  lambda tagger: evaluate(tagger.predict_records, dev)["infer"])
     seconds = time.perf_counter() - t0
     peak_gib = torch.cuda.max_memory_allocated() / 2**30 if device == "cuda" else None
@@ -153,8 +161,9 @@ def run_phobert(config: dict, args) -> None:
         torch.cuda.empty_cache()
 
     # Score the saved checkpoint, not the last epoch in memory: this is also the proof that it loads.
-    best = PhoBERTTagger.load(out_dir, **tagger_args)
+    best = PhoBERTTagger.load(working, **tagger_args)
     scores = evaluate(best.predict_records, dev, full=True)
+    replace_dir(working, out_dir)  # with save_run below: a crash before here keeps the previous checkpoint and results
     dev_truncated = sum(encode_cached(tokenizer, tuple(r["infer"]["word_text"]), config["max_length"]).truncated for r in dev)
     path = save_run(
         name,
@@ -162,7 +171,9 @@ def run_phobert(config: dict, args) -> None:
          "fp16_used": fp16, "selection": "dev exact micro-F1 per epoch, inference-mode tokens",
          "checkpoint": str(out_dir.relative_to(ROOT))},
         {**result, "dev_truncated": dev_truncated, "dev_comments": len(dev), "seconds": round(seconds),
+         "selected_on_grid_edge": grid_edges({"epoch": result["best_epoch"]}, {"epoch": list(range(1, config["epochs"] + 1))}),
          "peak_vram_gib": round(peak_gib, 2) if peak_gib is not None else None, "dev": scores},
+        commit,
     )
     ex = scores["infer"]["exact"]
     print(f"best epoch {result['best_epoch']}: dev exact micro P/R/F1 "
@@ -250,6 +261,13 @@ def main() -> None:
     phobert_only = [args.summarize, args.allow_mixed_commits, *(v is not None for v in (args.epochs, args.batch_size, args.accumulation))]
     if args.model == "crf" and any(phobert_only):
         parser.error("--summarize, --allow-mixed-commits, --epochs, --batch-size and --accumulation need --model phobert")
+    if args.allow_mixed_commits and not args.summarize:
+        parser.error("--allow-mixed-commits only applies with --summarize")
+    training_flags = {"--limit": args.limit, "--name": args.name, "--epochs": args.epochs, "--batch-size": args.batch_size,
+                      "--accumulation": args.accumulation}
+    ignored = [flag for flag, value in training_flags.items() if value is not None]
+    if args.summarize and ignored:
+        parser.error(f"--summarize trains nothing, so {', '.join(ignored)} would have no effect")
     config = yaml.safe_load(Path(args.config).read_text())
     if args.model == "crf":
         run_crf(config, args)

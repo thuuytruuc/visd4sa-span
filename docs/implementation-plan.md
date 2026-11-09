@@ -331,6 +331,8 @@ python scripts/04_train_stage1.py --model phobert --config configs/phobert_token
 ```
 On OOM, add `--batch-size 8 --accumulation 2` and rerun every seed with the same settings: `--summarize` refuses seeds whose settings, GPU or commit differ. `--epochs` is for debugging only and saves under a `_debug` name.
 
+Before training, a real run stops if the tree has uncommitted code or config changes, or if the effective batch is not 16. While a seed trains, its best epoch is kept in `<checkpoint>.in_progress`; the real checkpoint and results are replaced only when the seed finishes, so a crash leaves the previous pair intact.
+
 ## Phase 7: SYS-DL stage 2 and end-to-end (Tue 10/11)
 Train on EzyCloudX, queuing jobs to fill whole 1-hour cycles. Delete the container only after the checkpoints and results are copied back to the laptop and checked.
 
