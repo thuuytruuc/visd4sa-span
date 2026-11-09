@@ -10,9 +10,14 @@ PAPER = {
 }
 
 
+def percent(value: float) -> str:
+    """A fraction as the report prints it: 0.5906 -> "59.06"."""
+    return f"{100 * value:.2f}"
+
+
 def _fmt(value) -> str:
     if isinstance(value, float):
-        return f"{100 * value:.2f}"
+        return percent(value)
     return "" if value is None else str(value)
 
 

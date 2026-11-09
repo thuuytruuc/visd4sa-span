@@ -18,6 +18,7 @@ import shutil
 import time
 import uuid
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Callable, NamedTuple, Sequence
 
@@ -54,6 +55,12 @@ def encode_words(tokenizer, words: Sequence[str], max_length: int) -> Encoded:
         ids.extend(subwords)
     ids.append(tokenizer.sep_token_id)
     return Encoded(ids, positions, truncated)
+
+
+@lru_cache(maxsize=8192)  # room for dev and test in both modes, which are re-scored every epoch
+def encode_cached(tokenizer, words: tuple[str, ...], max_length: int) -> Encoded:
+    """`encode_words` for repeated evaluation. Callers must not modify the returned lists."""
+    return encode_words(tokenizer, words, max_length)
 
 
 def tags_to_word_tags(tags: Sequence[str], words: Sequence[Sequence[int]]) -> list[str]:
@@ -93,11 +100,12 @@ class PhoBERTTagger:
     @torch.no_grad()
     def predict_words(self, docs: Sequence[Sequence[str]]) -> list[list[str]]:
         """Word tags per document, only for the words that fit in max_length."""
-        encoded = [encode_words(self.tokenizer, words, self.max_length) for words in docs]
+        encoded = [encode_cached(self.tokenizer, tuple(words), self.max_length) for words in docs]
         order = sorted(range(len(docs)), key=lambda i: len(encoded[i].input_ids))  # similar lengths: less padding
         out: list[list[str]] = [[] for _ in docs]
         self.model.eval()
         pad = self.tokenizer.pad_token_id
+        id2label = self.model.config.id2label  # the checkpoint's own mapping, whatever TAGS has become since
         for start in range(0, len(order), self.batch_size):
             batch = order[start:start + self.batch_size]
             width = max(len(encoded[i].input_ids) for i in batch)
@@ -107,7 +115,7 @@ class PhoBERTTagger:
                 logits = self.model(input_ids=input_ids, attention_mask=(input_ids != pad).long()).logits
             ids = logits.argmax(-1).tolist()
             for row, i in zip(ids, batch):
-                out[i] = [ID2LABEL[row[p]] for p in encoded[i].word_positions]
+                out[i] = [id2label[row[p]] for p in encoded[i].word_positions]
         return out
 
     def predict_records(self, records: Sequence[dict], mode: str = "infer") -> list[list[str]]:
@@ -125,7 +133,8 @@ class PhoBERTTagger:
 
 
 def save_checkpoint(tagger: PhoBERTTagger, out_dir: str | Path) -> None:
-    """Replace `out_dir`. A crash while saving keeps the previous best checkpoint."""
+    """Replace `out_dir`. If saving fails, the previous best checkpoint stays in place. A directory swap takes
+    two renames, so a hard kill in the instant between them leaves it in a hidden `.old.tmp` directory beside `out_dir`."""
     out_dir = Path(out_dir).resolve()
     out_dir.parent.mkdir(parents=True, exist_ok=True)
     token = uuid.uuid4().hex
@@ -135,7 +144,12 @@ def save_checkpoint(tagger: PhoBERTTagger, out_dir: str | Path) -> None:
         tagger.tokenizer.save_pretrained(tmp)
         if out_dir.exists():
             os.replace(out_dir, old)
-        os.replace(tmp, out_dir)
+        try:
+            os.replace(tmp, out_dir)
+        except BaseException:
+            if old.exists():
+                os.replace(old, out_dir)
+            raise
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
         shutil.rmtree(old, ignore_errors=True)
@@ -175,9 +189,11 @@ def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, o
             if i % accumulation == 0 or i == len(loader):
                 scaler.unscale_(optimizer)
                 torch.nn.utils.clip_grad_norm_(model.parameters(), config["max_grad_norm"])
+                scale = scaler.get_scale()
                 scaler.step(optimizer)
                 scaler.update()
-                scheduler.step()
+                if scaler.get_scale() >= scale:  # the scale only drops when the scaler skipped this update
+                    scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
         train_seconds = time.perf_counter() - t0
         scores = evaluate(tagger)

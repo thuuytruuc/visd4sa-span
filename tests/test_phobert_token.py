@@ -1,5 +1,7 @@
 """PhoBERT stage 1: token <-> word <-> subword alignment, decoding, and a tiny end-to-end training run."""
+import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,12 +12,15 @@ from src.models.phobert_token import (
     IGNORE_INDEX,
     LABEL2ID,
     PhoBERTTagger,
+    encode_cached,
     encode_words,
     fit,
+    save_checkpoint,
     tags_to_word_tags,
     training_example,
     word_tags_to_tags,
 )
+from src.utils import seed_run_problems
 
 PROCESSED = Path(__file__).resolve().parents[1] / "data" / "processed"
 
@@ -53,6 +58,82 @@ def test_encode_drops_whole_words_at_max_length():
 def test_encode_exact_fit_is_not_truncated():
     enc = encode_words(FakeTokenizer(), ["a", "b+c"], 5)
     assert len(enc.input_ids) == 5 and not enc.truncated
+
+
+def test_encode_cached_reuses_the_encoding():
+    tokenizer = FakeTokenizer()
+    assert encode_cached(tokenizer, ("a", "b+c"), 256) is encode_cached(tokenizer, ("a", "b+c"), 256)
+    assert encode_cached(tokenizer, ("a", "b+c"), 256) == encode_words(tokenizer, ["a", "b+c"], 256)
+
+
+class _SavesText:
+    def __init__(self, text):
+        self.text = text
+
+    def save_pretrained(self, path):
+        Path(path).mkdir(parents=True, exist_ok=True)
+        (Path(path) / "weights").write_text(self.text)
+
+
+def _saved(text):
+    return SimpleNamespace(model=_SavesText(text), tokenizer=_SavesText(text))
+
+
+def test_save_checkpoint_replaces_the_previous_one(tmp_path):
+    out = tmp_path / "ckpt"
+    save_checkpoint(_saved("first"), out)
+    save_checkpoint(_saved("second"), out)
+    assert (out / "weights").read_text() == "second"
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def test_failed_swap_keeps_the_previous_checkpoint(tmp_path, monkeypatch):
+    out = tmp_path / "ckpt"
+    save_checkpoint(_saved("best so far"), out)
+    real_replace, calls = os.replace, []
+
+    def fail_second_rename(src, dst):
+        calls.append(dst)
+        if len(calls) == 2:  # moving the old one aside worked; installing the new one fails
+            raise OSError("disk full")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(os, "replace", fail_second_rename)
+    with pytest.raises(OSError, match="disk full"):
+        save_checkpoint(_saved("new"), out)
+    monkeypatch.undo()
+    assert (out / "weights").read_text() == "best so far"
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
+def _run(seed=42, commit="abc", **config):
+    return {"commit": commit, "config": {"seed": seed, "checkpoint": f"ckpt{seed}", "limit": None, "gpu": "RTX 3080",
+                                         "batch_size": 16, **config}}
+
+
+def test_comparable_seed_runs_pass():
+    assert seed_run_problems([_run(42), _run(1234), _run(2026)]) == []
+
+
+@pytest.mark.parametrize("other, expected", [
+    (_run(1234, batch_size=8), "batch_size"),
+    (_run(1234, gpu="RTX 3090"), "gpu"),
+    (_run(1234, limit=200), "--limit"),
+    (_run(1234, gpu=None), "GPU"),
+    (_run(1234, commit="def"), "clean commit"),
+    (_run(1234, commit="abc-dirty"), "clean commit"),
+])
+def test_seed_runs_that_cannot_be_averaged_are_refused(other, expected):
+    assert any(expected in p for p in seed_run_problems([_run(42), other]))
+
+
+def test_mixed_commits_can_be_allowed_but_settings_cannot():
+    assert seed_run_problems([_run(42), _run(1234, commit="def")], allow_mixed_commits=True) == []
+    assert seed_run_problems([_run(42), _run(1234, commit="def", batch_size=8)], allow_mixed_commits=True) != []
+
+
+def test_one_seed_has_no_std():
+    assert any("at least 2" in p for p in seed_run_problems([_run(42)]))
 
 
 def test_word_tag_is_first_syllable_tag():
@@ -151,6 +232,12 @@ def test_predict_records_uses_inference_words(tokenizer):
     tags = _tiny_tagger(tokenizer).predict_records([rec], "infer")
     assert len(tags) == 1 and len(tags[0]) == 2
     assert all(t in TAGS for t in tags[0])
+
+
+def test_predict_decodes_with_the_models_own_labels(tokenizer):
+    tagger = _tiny_tagger(tokenizer)
+    tagger.model.config.id2label = {i: "B-PRICE" for i in range(len(TAGS))}
+    assert tagger.predict_words([["pin", "trâu"]]) == [["B-PRICE", "B-PRICE"]]
 
 
 def test_predict_keeps_input_order_across_lengths(tokenizer):

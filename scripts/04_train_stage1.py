@@ -28,8 +28,8 @@ from src.data.to_bio import bio_to_spans  # noqa: E402
 from src.data.tokenize import Token  # noqa: E402
 from src.data.validate import ASPECTS, load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
-from src.eval.tables import PAPER, write_table  # noqa: E402
-from src.utils import RESULTS_DIR, ROOT, atomic_write, grid_edges, save_run  # noqa: E402
+from src.eval.tables import PAPER, percent, write_table  # noqa: E402
+from src.utils import RESULTS_DIR, ROOT, atomic_write, grid_edges, save_run, seed_run_problems  # noqa: E402
 
 PROCESSED = ROOT / "data" / "processed"
 CHECKPOINTS = ROOT / "checkpoints"
@@ -119,12 +119,12 @@ def run_phobert(config: dict, args) -> None:
     import torch
     from transformers import AutoModelForTokenClassification, AutoTokenizer
 
-    from src.models.phobert_token import ID2LABEL, LABEL2ID, PhoBERTTagger, encode_words, fit
+    from src.models.phobert_token import ID2LABEL, LABEL2ID, PhoBERTTagger, encode_cached, fit
     from src.utils import get_device, set_seed
 
     overrides = {"epochs": args.epochs, "batch_size": args.batch_size, "gradient_accumulation_steps": args.accumulation}
     config = {**config, **{k: v for k, v in overrides.items() if v is not None}}
-    debug = args.limit is not None
+    debug = args.limit is not None or args.epochs is not None  # never overwrites a real seed's checkpoint or results
     stem = f"phobert_token_seed{args.seed}{'_debug' if debug else ''}"
     out_dir = CHECKPOINTS / stem
     name = args.name or f"e1_phobert_dev_{args.seed}{'_debug' if debug else ''}"
@@ -155,7 +155,7 @@ def run_phobert(config: dict, args) -> None:
     # Score the saved checkpoint, not the last epoch in memory: this is also the proof that it loads.
     best = PhoBERTTagger.load(out_dir, **tagger_args)
     scores = evaluate(best.predict_records, dev, full=True)
-    dev_truncated = sum(encode_words(tokenizer, r["infer"]["word_text"], config["max_length"]).truncated for r in dev)
+    dev_truncated = sum(encode_cached(tokenizer, tuple(r["infer"]["word_text"]), config["max_length"]).truncated for r in dev)
     path = save_run(
         name,
         {**config, "model": "phobert", "seed": args.seed, "limit": args.limit, "device": device, "gpu": gpu,
@@ -175,20 +175,19 @@ def run_phobert(config: dict, args) -> None:
           f"wrote {out_dir.relative_to(ROOT)} and {path.relative_to(ROOT)}")
 
 
-def summarize_phobert(config: dict) -> None:
-    """Mean ± std (sample std, n-1) over the seeds of the config, next to the CRF and the paper (E1)."""
+def summarize_phobert(config: dict, allow_mixed_commits: bool = False) -> None:
+    """Mean ± std (sample std, n-1) over the seeds of the config, next to the CRF and the paper (E1).
+    Refuses seed runs that are not comparable (spec §6), so the table can't silently mix settings."""
     runs = []
     for seed in config["seeds"]:
         path = RESULTS_DIR / f"e1_phobert_dev_{seed}.json"
         if not path.exists():
             sys.exit(f"{path.relative_to(ROOT)} is missing; train seed {seed} first")
         runs.append(json.loads(path.read_text(encoding="utf-8")))
+    problems = seed_run_problems(runs, allow_mixed_commits)
+    if problems:
+        sys.exit("cannot summarize these seed runs:\n  " + "\n  ".join(problems))
     commits = {run["commit"] for run in runs}
-    if len(commits) > 1 or any(c.endswith("-dirty") for c in commits):
-        print(f"WARNING: the seeds were not all trained from one clean commit: {sorted(commits)}")
-    gpus = {run["config"]["gpu"] for run in runs}
-    if len(gpus) > 1:
-        print(f"WARNING: spec §6 needs one GPU type for every seed, got {sorted(map(str, gpus))}")
 
     crf = json.loads((RESULTS_DIR / "e1_crf_dev.json").read_text(encoding="utf-8"))["metrics"]["dev"]["infer"]
     phobert = [run["metrics"]["dev"]["infer"] for run in runs]
@@ -204,25 +203,22 @@ def summarize_phobert(config: dict) -> None:
     def mean_std(values: list[float]) -> dict:
         return {"mean": statistics.mean(values), "std": statistics.stdev(values)}
 
-    def pct(value: float) -> str:  # strings, so the CSV and the LaTeX table both read as percentages
-        return f"{100 * value:.2f}"
-
     def cell(stats: dict) -> str:
-        return f"{pct(stats['mean'])} ± {pct(stats['std'])}"
+        return f"{percent(stats['mean'])} ± {percent(stats['std'])}"
 
     summary = {name: mean_std([get(s) for s in phobert]) for name, get in columns.items()}
     per_aspect = {a: mean_std([s["exact"]["per_label"][a]["f1"] for s in phobert]) for a in ASPECTS}
     paper = PAPER["aspect"]
     write_table(
-        [{"model": "CRF", **{name: pct(get(crf)) for name, get in columns.items()}},
+        [{"model": "CRF", **{name: percent(get(crf)) for name, get in columns.items()}},
          {"model": f"PhoBERT ({len(runs)} seeds)", **{name: cell(s) for name, s in summary.items()}},
-         {"model": "Paper (test)", "exact micro P": pct(paper["micro_p"]), "exact micro R": pct(paper["micro_r"]),
-          "exact micro F1": pct(paper["micro_f1"]), "exact macro F1": pct(paper["macro_f1"]),
+         {"model": "Paper (test)", "exact micro P": percent(paper["micro_p"]), "exact micro R": percent(paper["micro_r"]),
+          "exact micro F1": percent(paper["micro_f1"]), "exact macro F1": percent(paper["macro_f1"]),
           "partial micro F1": None, "partial macro F1": None}],
         TABLES / "dev_e1_stage1", "E1: stage 1 (span + aspect) on dev, inference mode; the paper's row is on test",
     )
     write_table(
-        [{"aspect": a, "gold": crf["exact"]["per_label"][a]["gold"], "CRF": pct(crf["exact"]["per_label"][a]["f1"]),
+        [{"aspect": a, "gold": crf["exact"]["per_label"][a]["gold"], "CRF": percent(crf["exact"]["per_label"][a]["f1"]),
           "PhoBERT": cell(per_aspect[a])} for a in ASPECTS],
         TABLES / "dev_e1_aspects", "E1: exact F1 per aspect on dev, inference mode",
     )
@@ -232,7 +228,7 @@ def summarize_phobert(config: dict) -> None:
         {"summary": summary, "per_aspect_exact_f1": per_aspect, "best_epochs": [r["metrics"]["best_epoch"] for r in runs]},
     )
     for name, s in summary.items():
-        print(f"{name:18} CRF {100 * columns[name](crf):.2f} | PhoBERT {cell(s)}")
+        print(f"{name:18} CRF {percent(columns[name](crf))} | PhoBERT {cell(s)}")
     print(f"wrote {path.relative_to(ROOT)} and reports/tables/dev_e1_{{stage1,aspects}}.{{csv,tex}}")
 
 
@@ -244,16 +240,21 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="use only the first N training comments (debug runs)")
     parser.add_argument("--jobs", type=int, default=5, help="CRF grid configs trained in parallel")
     parser.add_argument("--name", default=None, help="results file name (default e1_<model>_dev)")
-    parser.add_argument("--epochs", type=int, default=None, help="PhoBERT: override the config (debug runs)")
+    parser.add_argument("--epochs", type=int, default=None, help="PhoBERT: override the config; saved as a debug run")
     parser.add_argument("--batch-size", type=int, default=None, help="PhoBERT: override the config (8 on OOM)")
     parser.add_argument("--accumulation", type=int, default=None, help="PhoBERT: override the config (2 on OOM)")
     parser.add_argument("--summarize", action="store_true", help="PhoBERT: write the E1 mean ± std table from the seed runs")
+    parser.add_argument("--allow-mixed-commits", action="store_true",
+                        help="with --summarize: accept seeds from different or dirty commits (e.g. only docs changed between them)")
     args = parser.parse_args()
+    phobert_only = [args.summarize, args.allow_mixed_commits, *(v is not None for v in (args.epochs, args.batch_size, args.accumulation))]
+    if args.model == "crf" and any(phobert_only):
+        parser.error("--summarize, --allow-mixed-commits, --epochs, --batch-size and --accumulation need --model phobert")
     config = yaml.safe_load(Path(args.config).read_text())
     if args.model == "crf":
         run_crf(config, args)
     elif args.summarize:
-        summarize_phobert(config)
+        summarize_phobert(config, args.allow_mixed_commits)
     else:
         run_phobert(config, args)
 

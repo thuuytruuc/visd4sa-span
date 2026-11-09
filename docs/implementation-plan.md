@@ -329,7 +329,7 @@ Commands for the GPU box (`data/processed/` copied over, from a clean commit so 
 for s in 42 1234 2026; do python scripts/04_train_stage1.py --model phobert --config configs/phobert_token.yaml --seed $s 2>&1 | tee logs/e1_phobert_$s.log; done
 python scripts/04_train_stage1.py --model phobert --config configs/phobert_token.yaml --summarize
 ```
-On OOM, add `--batch-size 8 --accumulation 2` and rerun every seed with the same settings.
+On OOM, add `--batch-size 8 --accumulation 2` and rerun every seed with the same settings: `--summarize` refuses seeds whose settings, GPU or commit differ. `--epochs` is for debugging only and saves under a `_debug` name.
 
 ## Phase 7: SYS-DL stage 2 and end-to-end (Tue 10/11)
 Train on EzyCloudX, queuing jobs to fill whole 1-hour cycles. Delete the container only after the checkpoints and results are copied back to the laptop and checked.

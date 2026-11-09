@@ -83,6 +83,26 @@ def save_run(name: str, config: dict, metrics: dict) -> Path:
     return path
 
 
+def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False) -> list[str]:
+    """Why saved seed runs (save_run records) cannot share one mean ± std (spec §6); empty when they can."""
+    problems = []
+    if len(runs) < 2:
+        problems.append(f"a std needs at least 2 seeds, got {len(runs)}")
+    configs = [{k: v for k, v in run["config"].items() if k not in ("seed", "checkpoint")} for run in runs]
+    for key in sorted({k for config in configs for k in config}):
+        values = {repr(config.get(key)) for config in configs}
+        if len(values) > 1:
+            problems.append(f"{key} differs between seeds: {', '.join(sorted(values))}")
+    if any(config.get("limit") is not None for config in configs):
+        problems.append("a run used --limit (debug only)")
+    if any(config.get("gpu") is None for config in configs):
+        problems.append("a run was not trained on a GPU")
+    commits = {run["commit"] for run in runs}
+    if not allow_mixed_commits and (len(commits) > 1 or any(c.endswith("-dirty") for c in commits)):
+        problems.append(f"not all trained from one clean commit: {', '.join(sorted(commits))}")
+    return problems
+
+
 @contextlib.contextmanager
 def atomic_write(path: str | Path, binary: bool = False) -> Iterator[IO]:
     """Open `path` for writing so readers (the running web demo, another script) see the old file or the
