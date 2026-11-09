@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from src.data.validate import ASPECTS, load_jsonl, write_jsonl  # noqa: E402
 from src.eval.confusion import aspect_confusion, polarity_confusion  # noqa: E402
 from src.eval.span_metrics import polarity_scores, stage1_scores, triple_scores  # noqa: E402
-from src.eval.tables import plot_confusion, write_table  # noqa: E402
+from src.eval.tables import PAPER, plot_confusion, write_table  # noqa: E402
 from src.pipeline.predict import predict_polarity, predict_spans  # noqa: E402
 from src.utils import RESULTS_DIR, ROOT, save_run  # noqa: E402
 
@@ -32,12 +32,6 @@ PROCESSED = ROOT / "data" / "processed"
 TABLES = ROOT / "reports" / "tables"
 FIGURES = ROOT / "reports" / "figures"
 CHECKPOINTS = ROOT / "checkpoints"
-
-# Thanh et al. (2021), best model, test set (spec §4.3). For reference next to our dev numbers.
-PAPER = {
-    "aspect": {"micro_p": 0.6496, "micro_r": 0.6685, "micro_f1": 0.6589, "macro_f1": 0.6276},
-    "aspect_polarity": {"micro_p": 0.6178, "micro_r": 0.6299, "micro_f1": 0.6238, "macro_f1": 0.4570},
-}
 
 
 def span_row(name: str, s: dict) -> dict:

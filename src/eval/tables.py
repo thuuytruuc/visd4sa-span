@@ -3,6 +3,12 @@ import csv
 from pathlib import Path
 from typing import Sequence
 
+# Thanh et al. (2021), best model, test set (spec §4.3). For reference next to our dev numbers.
+PAPER = {
+    "aspect": {"micro_p": 0.6496, "micro_r": 0.6685, "micro_f1": 0.6589, "macro_f1": 0.6276},
+    "aspect_polarity": {"micro_p": 0.6178, "micro_r": 0.6299, "micro_f1": 0.6238, "macro_f1": 0.4570},
+}
+
 
 def _fmt(value) -> str:
     if isinstance(value, float):

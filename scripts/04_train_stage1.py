@@ -5,9 +5,15 @@ the config in parallel, and scores every config on dev in **inference mode** (to
 gold cuts, decoded to character spans). The config with the best dev exact micro-F1 is copied
 to checkpoints/crf.crfsuite; reports/results/e1_crf_dev.json holds the grid and the full
 scores of the best config (also on gold-cut dev tokens, for token accuracy and seqeval).
+
+PhoBERT: one run per `--seed`, on segmented gold-cut training words. Each epoch is scored on dev in
+inference mode and the best one is kept in checkpoints/phobert_token_seed<seed>/; results go to
+reports/results/e1_phobert_dev_<seed>.json. `--summarize` then writes the E1 mean ± std tables.
 """
 import argparse
+import json
 import shutil
+import statistics
 import sys
 import time
 from concurrent.futures import ProcessPoolExecutor
@@ -20,12 +26,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.data.to_bio import bio_to_spans  # noqa: E402
 from src.data.tokenize import Token  # noqa: E402
-from src.data.validate import load_jsonl  # noqa: E402
+from src.data.validate import ASPECTS, load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
-from src.utils import ROOT, atomic_write, grid_edges, save_run  # noqa: E402
+from src.eval.tables import PAPER, write_table  # noqa: E402
+from src.utils import RESULTS_DIR, ROOT, atomic_write, grid_edges, save_run  # noqa: E402
 
 PROCESSED = ROOT / "data" / "processed"
 CHECKPOINTS = ROOT / "checkpoints"
+TABLES = ROOT / "reports" / "tables"
 
 
 def decode(records: list[dict], tags: list[list[str]], mode: str) -> list[list[tuple]]:
@@ -36,19 +44,23 @@ def decode(records: list[dict], tags: list[list[str]], mode: str) -> list[list[t
     return out
 
 
-def evaluate_crf(tagger, dev: list[dict], full: bool = False) -> dict:
-    from src.models.crf import featurize
-
+def evaluate(predict_tags, dev: list[dict], full: bool = False) -> dict:
+    """Scores for `predict_tags(records, mode)`: inference-mode tokens and, with `full`, gold-cut tokens."""
     gold = [rec["spans"] for rec in dev]
-    infer_tags = tagger.predict(featurize(dev, "infer"))
-    scores = {"infer": stage1_scores(gold, decode(dev, infer_tags, "infer"))}
+    scores = {"infer": stage1_scores(gold, decode(dev, predict_tags(dev, "infer"), "infer"))}
     if full:
         gold_tags = [rec["tags"] for rec in dev]
-        pred_tags = tagger.predict(featurize(dev, "gold"))
+        pred_tags = predict_tags(dev, "gold")
         scores["gold_cut"] = stage1_scores(gold, decode(dev, pred_tags, "gold"))
         scores["gold_cut"]["token_accuracy"] = token_accuracy(gold_tags, pred_tags)
         scores["gold_cut"]["seqeval"] = seqeval_scores(gold_tags, pred_tags)
     return scores
+
+
+def evaluate_crf(tagger, dev: list[dict], full: bool = False) -> dict:
+    from src.models.crf import featurize
+
+    return evaluate(lambda records, mode: tagger.predict(featurize(records, mode)), dev, full)
 
 
 def train_one(c1: float, c2: float, max_iter: int, limit: int | None, model_path: str) -> dict:
@@ -103,6 +115,127 @@ def run_crf(config: dict, args) -> None:
     print(f"wrote {out_path.relative_to(ROOT)} and {path.relative_to(ROOT)}")
 
 
+def run_phobert(config: dict, args) -> None:
+    import torch
+    from transformers import AutoModelForTokenClassification, AutoTokenizer
+
+    from src.models.phobert_token import ID2LABEL, LABEL2ID, PhoBERTTagger, encode_words, fit
+    from src.utils import get_device, set_seed
+
+    overrides = {"epochs": args.epochs, "batch_size": args.batch_size, "gradient_accumulation_steps": args.accumulation}
+    config = {**config, **{k: v for k, v in overrides.items() if v is not None}}
+    debug = args.limit is not None
+    stem = f"phobert_token_seed{args.seed}{'_debug' if debug else ''}"
+    out_dir = CHECKPOINTS / stem
+    name = args.name or f"e1_phobert_dev_{args.seed}{'_debug' if debug else ''}"
+
+    set_seed(args.seed)
+    device = get_device()
+    fp16 = bool(config["fp16"]) and device == "cuda"  # spec §5.5: fp16 on the GPU; the laptop CPU stays fp32
+    tagger_args = {"device": device, "max_length": config["max_length"], "batch_size": config["batch_size"], "fp16": fp16}
+    tokenizer = AutoTokenizer.from_pretrained(config["model_name"])
+    model = AutoModelForTokenClassification.from_pretrained(
+        config["model_name"], num_labels=len(ID2LABEL), id2label=ID2LABEL, label2id=LABEL2ID,
+    ).to(device)
+    train = load_jsonl(PROCESSED / "train.jsonl")[:args.limit]
+    dev = load_jsonl(PROCESSED / "dev.jsonl")
+    print(f"device {device}, fp16 {fp16}, seed {args.seed}, {len(train)} train / {len(dev)} dev comments, "
+          f"batch {config['batch_size']} x {config['gradient_accumulation_steps']}", flush=True)
+
+    t0 = time.perf_counter()
+    result = fit(PhoBERTTagger(model, tokenizer, **tagger_args), train, config, args.seed, out_dir,
+                 lambda tagger: evaluate(tagger.predict_records, dev)["infer"])
+    seconds = time.perf_counter() - t0
+    peak_gib = torch.cuda.max_memory_allocated() / 2**30 if device == "cuda" else None
+    gpu = torch.cuda.get_device_name(0) if device == "cuda" else None
+    del model
+    if device == "cuda":
+        torch.cuda.empty_cache()
+
+    # Score the saved checkpoint, not the last epoch in memory: this is also the proof that it loads.
+    best = PhoBERTTagger.load(out_dir, **tagger_args)
+    scores = evaluate(best.predict_records, dev, full=True)
+    dev_truncated = sum(encode_words(tokenizer, r["infer"]["word_text"], config["max_length"]).truncated for r in dev)
+    path = save_run(
+        name,
+        {**config, "model": "phobert", "seed": args.seed, "limit": args.limit, "device": device, "gpu": gpu,
+         "fp16_used": fp16, "selection": "dev exact micro-F1 per epoch, inference-mode tokens",
+         "checkpoint": str(out_dir.relative_to(ROOT))},
+        {**result, "dev_truncated": dev_truncated, "dev_comments": len(dev), "seconds": round(seconds),
+         "peak_vram_gib": round(peak_gib, 2) if peak_gib is not None else None, "dev": scores},
+    )
+    ex = scores["infer"]["exact"]
+    print(f"best epoch {result['best_epoch']}: dev exact micro P/R/F1 "
+          f"{ex['micro']['precision']:.4f}/{ex['micro']['recall']:.4f}/{ex['micro']['f1']:.4f}, "
+          f"macro F1 {ex['macro_f1']:.4f}; partial micro F1 {scores['infer']['partial']['micro']['f1']:.4f}")
+    print(f"truncated (Q-7): train {result['train_truncated']}/{result['train_comments']}, dev {dev_truncated}/{len(dev)}")
+    for aspect, s in ex["per_label"].items():
+        print(f"  {aspect:12} F1 {s['f1']:.4f} (gold {s['gold']})")
+    print(f"{seconds:.0f}s, peak VRAM {peak_gib if peak_gib is None else round(peak_gib, 2)} GiB; "
+          f"wrote {out_dir.relative_to(ROOT)} and {path.relative_to(ROOT)}")
+
+
+def summarize_phobert(config: dict) -> None:
+    """Mean ± std (sample std, n-1) over the seeds of the config, next to the CRF and the paper (E1)."""
+    runs = []
+    for seed in config["seeds"]:
+        path = RESULTS_DIR / f"e1_phobert_dev_{seed}.json"
+        if not path.exists():
+            sys.exit(f"{path.relative_to(ROOT)} is missing; train seed {seed} first")
+        runs.append(json.loads(path.read_text(encoding="utf-8")))
+    commits = {run["commit"] for run in runs}
+    if len(commits) > 1 or any(c.endswith("-dirty") for c in commits):
+        print(f"WARNING: the seeds were not all trained from one clean commit: {sorted(commits)}")
+    gpus = {run["config"]["gpu"] for run in runs}
+    if len(gpus) > 1:
+        print(f"WARNING: spec §6 needs one GPU type for every seed, got {sorted(map(str, gpus))}")
+
+    crf = json.loads((RESULTS_DIR / "e1_crf_dev.json").read_text(encoding="utf-8"))["metrics"]["dev"]["infer"]
+    phobert = [run["metrics"]["dev"]["infer"] for run in runs]
+    columns = {
+        "exact micro P": lambda s: s["exact"]["micro"]["precision"],
+        "exact micro R": lambda s: s["exact"]["micro"]["recall"],
+        "exact micro F1": lambda s: s["exact"]["micro"]["f1"],
+        "exact macro F1": lambda s: s["exact"]["macro_f1"],
+        "partial micro F1": lambda s: s["partial"]["micro"]["f1"],
+        "partial macro F1": lambda s: s["partial"]["macro_f1"],
+    }
+
+    def mean_std(values: list[float]) -> dict:
+        return {"mean": statistics.mean(values), "std": statistics.stdev(values)}
+
+    def pct(value: float) -> str:  # strings, so the CSV and the LaTeX table both read as percentages
+        return f"{100 * value:.2f}"
+
+    def cell(stats: dict) -> str:
+        return f"{pct(stats['mean'])} ± {pct(stats['std'])}"
+
+    summary = {name: mean_std([get(s) for s in phobert]) for name, get in columns.items()}
+    per_aspect = {a: mean_std([s["exact"]["per_label"][a]["f1"] for s in phobert]) for a in ASPECTS}
+    paper = PAPER["aspect"]
+    write_table(
+        [{"model": "CRF", **{name: pct(get(crf)) for name, get in columns.items()}},
+         {"model": f"PhoBERT ({len(runs)} seeds)", **{name: cell(s) for name, s in summary.items()}},
+         {"model": "Paper (test)", "exact micro P": pct(paper["micro_p"]), "exact micro R": pct(paper["micro_r"]),
+          "exact micro F1": pct(paper["micro_f1"]), "exact macro F1": pct(paper["macro_f1"]),
+          "partial micro F1": None, "partial macro F1": None}],
+        TABLES / "dev_e1_stage1", "E1: stage 1 (span + aspect) on dev, inference mode; the paper's row is on test",
+    )
+    write_table(
+        [{"aspect": a, "gold": crf["exact"]["per_label"][a]["gold"], "CRF": pct(crf["exact"]["per_label"][a]["f1"]),
+          "PhoBERT": cell(per_aspect[a])} for a in ASPECTS],
+        TABLES / "dev_e1_aspects", "E1: exact F1 per aspect on dev, inference mode",
+    )
+    path = save_run(
+        "e1_phobert_dev",
+        {"model": "phobert", "seeds": config["seeds"], "commits": sorted(commits)},
+        {"summary": summary, "per_aspect_exact_f1": per_aspect, "best_epochs": [r["metrics"]["best_epoch"] for r in runs]},
+    )
+    for name, s in summary.items():
+        print(f"{name:18} CRF {100 * columns[name](crf):.2f} | PhoBERT {cell(s)}")
+    print(f"wrote {path.relative_to(ROOT)} and reports/tables/dev_e1_{{stage1,aspects}}.{{csv,tex}}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model", choices=["crf", "phobert"], required=True)
@@ -111,12 +244,18 @@ def main() -> None:
     parser.add_argument("--limit", type=int, default=None, help="use only the first N training comments (debug runs)")
     parser.add_argument("--jobs", type=int, default=5, help="CRF grid configs trained in parallel")
     parser.add_argument("--name", default=None, help="results file name (default e1_<model>_dev)")
+    parser.add_argument("--epochs", type=int, default=None, help="PhoBERT: override the config (debug runs)")
+    parser.add_argument("--batch-size", type=int, default=None, help="PhoBERT: override the config (8 on OOM)")
+    parser.add_argument("--accumulation", type=int, default=None, help="PhoBERT: override the config (2 on OOM)")
+    parser.add_argument("--summarize", action="store_true", help="PhoBERT: write the E1 mean ± std table from the seed runs")
     args = parser.parse_args()
     config = yaml.safe_load(Path(args.config).read_text())
     if args.model == "crf":
         run_crf(config, args)
+    elif args.summarize:
+        summarize_phobert(config)
     else:
-        raise NotImplementedError("PhoBERT token classification is Phase 6")
+        run_phobert(config, args)
 
 
 if __name__ == "__main__":
