@@ -11,6 +11,8 @@ inference mode and the best one is kept in checkpoints/phobert_token_seed<seed>/
 reports/results/e1_phobert_dev_<seed>.json. `--summarize` then writes the E1 mean ± std tables.
 """
 import argparse
+import gc
+import hashlib
 import json
 import shutil
 import statistics
@@ -132,13 +134,33 @@ def run_phobert(config: dict, args) -> None:
     working = out_dir.with_name(f"{out_dir.name}.in_progress")  # out_dir only ever holds a finished run
     commit = git_commit()  # read now: HEAD can move during a long run
     effective_batch = config["batch_size"] * config["gradient_accumulation_steps"]
-    if not debug and commit.endswith("-dirty"):
+    if not debug and commit.endswith("-dirty") and not getattr(args, "allow_dirty", False):
         sys.exit("uncommitted code or config changes: commit them first, or results can't be traced to the code (--limit or --epochs for a debug run)")
     if not debug and effective_batch != EFFECTIVE_BATCH:
         sys.exit(f"effective batch is {effective_batch}, but spec §5.5 needs {EFFECTIVE_BATCH}: use batch 16, or --batch-size 8 --accumulation 2")
 
+    if getattr(args, "allow_dirty", False):
+        # Keep the actual source without making a commit on the user's behalf.
+        files = sorted([*ROOT.glob("src/**/*.py"), *ROOT.glob("scripts/*.py"), *ROOT.glob("tests/**/*.py"),
+                        *ROOT.glob("configs/**/*.yaml"), ROOT / "requirements.txt"])
+        manifest = {str(p.relative_to(ROOT)).replace("\\", "/"): hashlib.sha256(p.read_bytes()).hexdigest()
+                    for p in files}
+        digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+        snapshot = ROOT / "logs" / "source_snapshots" / digest
+        for p in files:
+            target = snapshot / p.relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if not target.exists():
+                shutil.copy2(p, target)
+            if hashlib.sha256(target.read_bytes()).hexdigest() != manifest[str(p.relative_to(ROOT)).replace("\\", "/")]:
+                raise RuntimeError(f"source snapshot differs: {target}")
+        (snapshot / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        config["source_sha256"] = digest
+
     set_seed(args.seed)
     device = get_device()
+    if getattr(args, "require_cuda", False) and device != "cuda":
+        raise RuntimeError("CUDA required for this experiment; CPU fallback is forbidden")
     fp16 = bool(config["fp16"]) and device == "cuda"  # spec §5.5: fp16 on the GPU; the laptop CPU stays fp32
     tagger_args = {"device": device, "max_length": config["max_length"], "batch_size": config["batch_size"], "fp16": fp16}
     tokenizer = AutoTokenizer.from_pretrained(config["model_name"])
@@ -163,6 +185,11 @@ def run_phobert(config: dict, args) -> None:
     # Score the saved checkpoint, not the last epoch in memory: this is also the proof that it loads.
     best = PhoBERTTagger.load(working, **tagger_args)
     scores = evaluate(best.predict_records, dev, full=True)
+    # safetensors can retain mapped files: release them before Windows directory renames.
+    del best
+    gc.collect()
+    if device == "cuda":
+        torch.cuda.empty_cache()
     replace_dir(working, out_dir)  # with save_run below: a crash before here keeps the previous checkpoint and results
     dev_truncated = sum(encode_cached(tokenizer, tuple(r["infer"]["word_text"]), config["max_length"]).truncated for r in dev)
     path = save_run(
@@ -257,8 +284,12 @@ def main() -> None:
     parser.add_argument("--summarize", action="store_true", help="PhoBERT: write the E1 mean ± std table from the seed runs")
     parser.add_argument("--allow-mixed-commits", action="store_true",
                         help="with --summarize: accept seeds from different or dirty commits (e.g. only docs changed between them)")
+    parser.add_argument("--allow-dirty", action="store_true",
+                        help="PhoBERT: archive and hash current source, retaining honest -dirty provenance without a commit")
+    parser.add_argument("--require-cuda", action="store_true", help="PhoBERT: fail instead of falling back to CPU")
     args = parser.parse_args()
-    phobert_only = [args.summarize, args.allow_mixed_commits, *(v is not None for v in (args.epochs, args.batch_size, args.accumulation))]
+    phobert_only = [args.summarize, args.allow_mixed_commits, args.allow_dirty, args.require_cuda,
+                    *(v is not None for v in (args.epochs, args.batch_size, args.accumulation))]
     if args.model == "crf" and any(phobert_only):
         parser.error("--summarize, --allow-mixed-commits, --epochs, --batch-size and --accumulation need --model phobert")
     if args.allow_mixed_commits and not args.summarize:
@@ -268,6 +299,8 @@ def main() -> None:
     ignored = [flag for flag, value in training_flags.items() if value is not None]
     if args.summarize and ignored:
         parser.error(f"--summarize trains nothing, so {', '.join(ignored)} would have no effect")
+    if args.summarize and (args.allow_dirty or args.require_cuda):
+        parser.error("--allow-dirty and --require-cuda only apply to training")
     config = yaml.safe_load(Path(args.config).read_text())
     if args.model == "crf":
         run_crf(config, args)

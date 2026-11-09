@@ -141,6 +141,18 @@ def test_debug_run_may_use_a_dirty_tree(stage1, env, monkeypatch):
     assert (env.results / "e1_phobert_dev_42_debug.json").exists()
 
 
+def test_explicit_dirty_run_archives_actual_source(stage1, env, monkeypatch):
+    monkeypatch.setattr(stage1, "git_commit", lambda: "abc-dirty")
+    (stage1.ROOT / "requirements.txt").write_text("example==1.0\n", encoding="utf-8")
+    stage1.run_phobert(env.config, _args(allow_dirty=True))
+    record = json.loads((env.results / "e1_phobert_dev_42.json").read_text(encoding="utf-8"))
+    digest = record["config"]["source_sha256"]
+    snapshot = stage1.ROOT / "logs" / "source_snapshots" / digest
+    assert record["commit"] == "abc-dirty"
+    assert (snapshot / "requirements.txt").read_text(encoding="utf-8") == "example==1.0\n"
+    assert (snapshot / "manifest.json").exists()
+
+
 def test_effective_batch_must_match_the_spec(stage1, env, monkeypatch):
     monkeypatch.setattr(phobert_token, "fit", lambda *a: pytest.fail("trained with the wrong effective batch"))
     with pytest.raises(SystemExit, match="effective batch is 8"):

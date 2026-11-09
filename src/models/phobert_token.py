@@ -13,7 +13,6 @@ Training uses a plain loop rather than the HF Trainer: the checkpoint is chosen 
 inference-mode dev tokens, which is a different dataset from anything the Trainer would batch.
 """
 import math
-import os
 import shutil
 import time
 import uuid
@@ -31,6 +30,7 @@ from transformers import (
 )
 
 from src.data.to_bio import TAGS, repair_bio
+from src.utils import _replace
 
 IGNORE_INDEX = -100
 LABEL2ID = {tag: i for i, tag in enumerate(TAGS)}
@@ -142,12 +142,12 @@ def replace_dir(src: str | Path, dst: str | Path) -> None:
     src, dst = Path(src).resolve(), Path(dst).resolve()
     old = dst.with_name(f".{dst.name}.{uuid.uuid4().hex}.old.tmp")
     if dst.exists():
-        os.replace(dst, old)
+        _replace(dst, old)
     try:
-        os.replace(src, dst)
+        _replace(src, dst)
     except BaseException:
         if old.exists():
-            os.replace(old, dst)
+            _replace(old, dst)
         raise
     shutil.rmtree(old, ignore_errors=True)
 
@@ -194,6 +194,8 @@ def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, o
             batch = {k: v.to(device) for k, v in batch.items()}
             with torch.autocast(device_type=device, dtype=torch.float16, enabled=tagger.fp16):
                 loss = model(**batch).loss
+            if not torch.isfinite(loss):
+                raise FloatingPointError(f"non-finite loss at epoch {epoch}, batch {i}")
             total_loss += loss.item()
             scaler.scale(loss / accumulation).backward()
             if i % accumulation == 0 or i == len(loader):
