@@ -32,7 +32,7 @@ fi
 cd "$ROOT"
 "$VENV/bin/python" scripts/check_env.py
 
-mkdir -p reports
+mkdir -p reports logs  # logs/ is git-ignored, so a fresh clone doesn't have it
 {
   echo "date        $(date -u +%Y-%m-%dT%H:%M:%SZ)"
   echo "commit      $(git rev-parse HEAD 2>/dev/null || echo unknown)"

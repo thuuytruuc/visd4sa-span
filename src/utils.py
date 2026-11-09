@@ -68,19 +68,41 @@ def grid_edges(selected: dict, grid: dict) -> list[str]:
     return edges
 
 
-def save_run(name: str, config: dict, metrics: dict) -> Path:
-    """Write config + commit hash + metrics to reports/results/<name>.json."""
+def save_run(name: str, config: dict, metrics: dict, commit: str | None = None) -> Path:
+    """Write config + commit hash + metrics to reports/results/<name>.json.
+
+    A long run passes the `commit` it read before starting, because HEAD can move while it trains."""
     path = RESULTS_DIR / f"{name}.json"
     record = {
         "name": name,
         "time": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        "commit": git_commit(),
+        "commit": commit or git_commit(),
         "config": config,
         "metrics": metrics,
     }
     with atomic_write(path) as f:
         f.write(json.dumps(record, ensure_ascii=False, indent=2))
     return path
+
+
+def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False) -> list[str]:
+    """Why saved seed runs (save_run records) cannot share one mean ± std (spec §6); empty when they can."""
+    problems = []
+    if len(runs) < 2:
+        problems.append(f"a std needs at least 2 seeds, got {len(runs)}")
+    configs = [{k: v for k, v in run["config"].items() if k not in ("seed", "checkpoint")} for run in runs]
+    for key in sorted({k for config in configs for k in config}):
+        values = {repr(config.get(key)) for config in configs}
+        if len(values) > 1:
+            problems.append(f"{key} differs between seeds: {', '.join(sorted(values))}")
+    if any(config.get("limit") is not None for config in configs):
+        problems.append("a run used --limit (debug only)")
+    if any(config.get("gpu") is None for config in configs):
+        problems.append("a run was not trained on a GPU")
+    commits = {run["commit"] for run in runs}
+    if not allow_mixed_commits and (len(commits) > 1 or any(c.endswith("-dirty") for c in commits)):
+        problems.append(f"not all trained from one clean commit: {', '.join(sorted(commits))}")
+    return problems
 
 
 @contextlib.contextmanager

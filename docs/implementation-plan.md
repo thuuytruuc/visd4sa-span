@@ -318,6 +318,21 @@ Write and debug the code on the laptop CPU (`--limit 200`, 1 epoch); run the ful
 
 **Done when:** E1 dev results for PhoBERT (mean ± std over 3 seeds) sit next to the CRF and the paper's "Aspect" row.
 
+### Status (09/11)
+Code done and debugged on the laptop CPU; full GPU training is still to run.
+- `src/models/phobert_token.py` aligns tokens ↔ words ↔ subwords and trains with a plain PyTorch loop instead of the HF Trainer, because each epoch is scored on the inference-mode dev tokens, which the Trainer would not batch. `tests/test_phobert_token.py` covers alignment, decoding, a round trip over all splits, and checkpoint reload.
+- **Q-7:** the longest comment is 248 subwords, so no comment in any split is truncated at `max_length` 256.
+- **Debug run** (`--limit 200 --epochs 15`, CPU, seed 42): the first 3 epochs predict all `O` (F1 0), then dev exact micro-F1 climbs to 0.30 and partial micro-F1 to 0.62. This only shows the model learns; it is not a result.
+
+Commands for the GPU box (`data/processed/` copied over, from a clean commit so the results are not stamped `-dirty`):
+```bash
+for s in 42 1234 2026; do python scripts/04_train_stage1.py --model phobert --config configs/phobert_token.yaml --seed $s 2>&1 | tee logs/e1_phobert_$s.log; done
+python scripts/04_train_stage1.py --model phobert --config configs/phobert_token.yaml --summarize
+```
+On OOM, add `--batch-size 8 --accumulation 2` and rerun every seed with the same settings: `--summarize` refuses seeds whose settings, GPU or commit differ. `--epochs` is for debugging only and saves under a `_debug` name.
+
+Before training, a real run stops if the tree has uncommitted code or config changes, or if the effective batch is not 16. While a seed trains, its best epoch is kept in `<checkpoint>.in_progress`; the real checkpoint and results are replaced only when the seed finishes, so a crash leaves the previous pair intact.
+
 ## Phase 7: SYS-DL stage 2 and end-to-end (Tue 10/11)
 Train on EzyCloudX, queuing jobs to fill whole 1-hour cycles. Delete the container only after the checkpoints and results are copied back to the laptop and checked.
 
