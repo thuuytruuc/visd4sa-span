@@ -291,7 +291,8 @@ def main() -> None:
     for name, t in (("oracle", t_oracle), ("pipeline", t_pipeline)):
         print(f"E7 {name:9} triple exact micro {t['exact']['micro']['f1']:.4f} macro {t['exact']['macro_f1']:.4f} | "
               f"partial micro {t['partial']['micro']['f1']:.4f} macro {t['partial']['macro_f1']:.4f}")
-    print(f"wrote {path.relative_to(ROOT)}, reports/tables/{tag}_*, reports/figures/{tag}_*")
+    tables = "" if is_dl else f", reports/tables/{tag}_*"  # SYS-DL's tables come from --summarize
+    print(f"wrote {path.relative_to(ROOT)}{tables}, reports/figures/{tag}_*")
 
 
 if __name__ == "__main__":
