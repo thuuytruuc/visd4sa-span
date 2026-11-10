@@ -31,12 +31,13 @@ from src.data.tokenize import Token  # noqa: E402
 from src.data.validate import ASPECTS, load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
 from src.eval.tables import PAPER, percent, write_table  # noqa: E402
-from src.utils import RESULTS_DIR, ROOT, atomic_write, git_commit, grid_edges, save_run, seed_run_problems  # noqa: E402
+from src.utils import (  # noqa: E402
+    RESULTS_DIR, ROOT, atomic_write, check_real_run, git_commit, grid_edges, save_run, seed_run_problems,
+)
 
 PROCESSED = ROOT / "data" / "processed"
 CHECKPOINTS = ROOT / "checkpoints"
 TABLES = ROOT / "reports" / "tables"
-EFFECTIVE_BATCH = 16  # spec §5.5: batch 16, or 8 x 2 accumulation on OOM
 
 
 def decode(records: list[dict], tags: list[list[str]], mode: str) -> list[list[tuple]]:
@@ -134,10 +135,8 @@ def run_phobert(config: dict, args) -> None:
     working = out_dir.with_name(f"{out_dir.name}.in_progress")  # out_dir only ever holds a finished run
     commit = git_commit()  # read now: HEAD can move during a long run
     effective_batch = config["batch_size"] * config["gradient_accumulation_steps"]
-    if not debug and commit.endswith("-dirty") and not getattr(args, "allow_dirty", False):
-        sys.exit("uncommitted code or config changes: commit them first, or results can't be traced to the code (--limit or --epochs for a debug run)")
-    if not debug and effective_batch != EFFECTIVE_BATCH:
-        sys.exit(f"effective batch is {effective_batch}, but spec §5.5 needs {EFFECTIVE_BATCH}: use batch 16, or --batch-size 8 --accumulation 2")
+    if not debug:
+        check_real_run(commit, effective_batch, getattr(args, "allow_dirty", False))
 
     if getattr(args, "allow_dirty", False):
         # Keep the actual source without making a commit on the user's behalf.

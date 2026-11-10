@@ -6,6 +6,7 @@ import random
 import shutil
 import stat
 import subprocess
+import sys
 import time
 import uuid
 from datetime import datetime, timezone
@@ -17,6 +18,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_DIR = ROOT / "reports" / "results"
 _WINDOWS = os.name == "nt"  # module-level, so tests can exercise the Windows paths
+EFFECTIVE_BATCH = 16  # spec §5.5: batch 16, or 8 x 2 accumulation on OOM
 
 
 def get_device(allow_mps: bool = False) -> str:
@@ -53,6 +55,14 @@ def git_commit() -> str:
     return f"{head}-dirty" if changes.strip() else head
 
 
+def check_real_run(commit: str, effective_batch: int, allow_dirty: bool = False) -> None:
+    """Stop a real (non-debug) PhoBERT run before training if its results could not be traced or compared."""
+    if commit.endswith("-dirty") and not allow_dirty:
+        sys.exit("uncommitted code or config changes: commit them first, or results can't be traced to the code (--limit or --epochs for a debug run)")
+    if effective_batch != EFFECTIVE_BATCH:
+        sys.exit(f"effective batch is {effective_batch}, but spec §5.5 needs {EFFECTIVE_BATCH}: use batch 16, or --batch-size 8 --accumulation 2")
+
+
 def grid_edges(selected: dict, grid: dict) -> list[str]:
     """Names of selected hyperparameters that sit on the min or max of a numeric grid axis (> 2 values)."""
     edges = []
@@ -85,8 +95,9 @@ def save_run(name: str, config: dict, metrics: dict, commit: str | None = None) 
     return path
 
 
-def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False) -> list[str]:
-    """Why saved seed runs (save_run records) cannot share one mean ± std (spec §6); empty when they can."""
+def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False, require_gpu: bool = True) -> list[str]:
+    """Why saved seed runs (save_run records) cannot share one mean ± std (spec §6); empty when they can.
+    Evaluation runs pass `require_gpu=False`: predictions from a saved model don't depend on the device."""
     problems = []
     if len(runs) < 2:
         problems.append(f"a std needs at least 2 seeds, got {len(runs)}")
@@ -97,7 +108,7 @@ def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False) -> li
             problems.append(f"{key} differs between seeds: {', '.join(sorted(values))}")
     if any(config.get("limit") is not None for config in configs):
         problems.append("a run used --limit (debug only)")
-    if any(config.get("gpu") is None for config in configs):
+    if require_gpu and any(config.get("gpu") is None for config in configs):
         problems.append("a run was not trained on a GPU")
     commits = {run["commit"] for run in runs}
     if not allow_mixed_commits and (len(commits) > 1 or any(c.endswith("-dirty") for c in commits)):

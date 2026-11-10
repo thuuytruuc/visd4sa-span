@@ -64,5 +64,5 @@ def test_predict_rejects_models_of_the_wrong_kind():
 
     with pytest.raises(TypeError):
         predict_spans(["Pin trâu."], models=("crf", "lr"))  # checked before any checkpoint is read
-    with pytest.raises(NotImplementedError):
-        predict("Pin trâu.", system="dl")
+    with pytest.raises(TypeError):
+        predict("Pin trâu.", system="dl", models=("tagger", "classifier"))

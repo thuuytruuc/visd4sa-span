@@ -355,6 +355,21 @@ Before full training, the tree must be clean unless `--allow-dirty` explicitly a
 
 **Done when:** E2 and E7 are complete for both systems on dev.
 
+### Status (10/11)
+Code done and debugged on the laptop CPU; full training on the RTX 5060 Ti is still to run.
+- `src/models/phobert_seq.py` classifies each span from the pair `<s> aspect words </s></s> segmented span </s>`, with the Vietnamese aspect words above. Training and oracle spans read the gold-mode words; pipeline spans read the inference-mode words. Both PhoBERT stages share one training loop (`train_epochs`).
+- No span in train or dev is truncated at `max_length` 256 (longest is 113 subwords).
+- **Debug run** (200 train comments, CPU, seed 42): stage 2 reached dev accuracy 0.887 and macro-F1 0.605, with NEUTRAL recall 0 on this small sample. SYS-DL ran end to end on dev, and its stage-1 and oracle scores matched the training runs exactly. This only shows the code works; it is not a result.
+
+Commands for the GPU machine, in PowerShell, from a clean commit. E1's eight-epoch checkpoints stay where they are; the evaluation step reads them.
+```powershell
+foreach ($s in 42, 1234, 2026) { python scripts/05_train_stage2.py --model phobert --config configs/phobert_seq.yaml --seed $s --require-cuda 2>&1 | Tee-Object -FilePath "logs\e2_phobert_$s.log" }
+python scripts/05_train_stage2.py --model phobert --config configs/phobert_seq.yaml --summarize
+foreach ($s in 42, 1234, 2026) { python scripts/06_evaluate.py --system dl --seed $s 2>&1 | Tee-Object -FilePath "logs\eval_dl_$s.log" }
+python scripts/06_evaluate.py --system dl --summarize
+```
+Stage-2 results are in `reports/tables/dev_e2_stage2.*` and E7 in `reports/tables/dev_dl_e7_triple.*`.
+
 ## Phase 8: Ablations and demo v2 (Wed 11/11)
 - **E5(a):** turn off the glued-word split in both training and inference, retrain the CRF and record dev exact F1.
 - **E5(b):** CRF on segmented words instead of syllables (word label = first syllable's label; decode back to syllables).

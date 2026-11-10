@@ -19,7 +19,7 @@ import uuid
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
-from typing import Callable, NamedTuple, Sequence
+from typing import Callable, ClassVar, Iterator, NamedTuple, Sequence
 
 import torch
 from transformers import (
@@ -89,31 +89,47 @@ def training_example(tokenizer, record: dict, max_length: int) -> tuple[dict, bo
 
 
 @dataclass
-class PhoBERTTagger:
+class PhoBERTModel:
+    """A PhoBERT model with its tokenizer and inference settings. Subclasses set `auto_model`."""
     model: torch.nn.Module
     tokenizer: object
     device: str = "cpu"
     max_length: int = 256
     batch_size: int = 16
     fp16: bool = False
+    auto_model: ClassVar = None
 
     @torch.no_grad()
+    def predict_ids(self, encoded: Sequence[Sequence[int]]) -> Iterator[tuple[list[int], list]]:
+        """Yield (input indices, predicted class ids) for batches of similar length, which need less padding."""
+        order = sorted(range(len(encoded)), key=lambda i: len(encoded[i]))
+        self.model.eval()
+        pad = self.tokenizer.pad_token_id
+        for start in range(0, len(order), self.batch_size):
+            batch = order[start:start + self.batch_size]
+            width = max(len(encoded[i]) for i in batch)
+            input_ids = torch.tensor([list(encoded[i]) + [pad] * (width - len(encoded[i])) for i in batch], device=self.device)
+            with torch.autocast(device_type=self.device, dtype=torch.float16, enabled=self.fp16):
+                logits = self.model(input_ids=input_ids, attention_mask=(input_ids != pad).long()).logits
+            yield batch, logits.argmax(-1).tolist()
+
+    @classmethod
+    def load(cls, path: str | Path, device: str = "cpu", batch_size: int = 16, fp16: bool = False, max_length: int = 256):
+        tokenizer = AutoTokenizer.from_pretrained(path)
+        model = cls.auto_model.from_pretrained(path).to(device).eval()
+        return cls(model, tokenizer, device, max_length, batch_size, fp16)
+
+
+@dataclass
+class PhoBERTTagger(PhoBERTModel):
+    auto_model: ClassVar = AutoModelForTokenClassification
+
     def predict_words(self, docs: Sequence[Sequence[str]]) -> list[list[str]]:
         """Word tags per document, only for the words that fit in max_length."""
         encoded = [encode_cached(self.tokenizer, tuple(words), self.max_length) for words in docs]
-        order = sorted(range(len(docs)), key=lambda i: len(encoded[i].input_ids))  # similar lengths: less padding
         out: list[list[str]] = [[] for _ in docs]
-        self.model.eval()
-        pad = self.tokenizer.pad_token_id
         id2label = self.model.config.id2label  # the checkpoint's own mapping, whatever TAGS has become since
-        for start in range(0, len(order), self.batch_size):
-            batch = order[start:start + self.batch_size]
-            width = max(len(encoded[i].input_ids) for i in batch)
-            input_ids = torch.tensor([encoded[i].input_ids + [pad] * (width - len(encoded[i].input_ids)) for i in batch],
-                                     device=self.device)
-            with torch.autocast(device_type=self.device, dtype=torch.float16, enabled=self.fp16):
-                logits = self.model(input_ids=input_ids, attention_mask=(input_ids != pad).long()).logits
-            ids = logits.argmax(-1).tolist()
+        for batch, ids in self.predict_ids([e.input_ids for e in encoded]):
             for row, i in zip(ids, batch):
                 out[i] = [id2label[row[p]] for p in encoded[i].word_positions]
         return out
@@ -123,13 +139,6 @@ class PhoBERTTagger:
         sources = [rec if mode == "gold" else rec["infer"] for rec in records]
         word_tags = self.predict_words([src["word_text"] for src in sources])
         return [word_tags_to_tags(w, src["words"], len(src["tokens"])) for w, src in zip(word_tags, sources)]
-
-    @classmethod
-    def load(cls, path: str | Path, device: str = "cpu", batch_size: int = 16, fp16: bool = False,
-             max_length: int = 256) -> "PhoBERTTagger":
-        tokenizer = AutoTokenizer.from_pretrained(path)
-        model = AutoModelForTokenClassification.from_pretrained(path).to(device).eval()
-        return cls(model, tokenizer, device, max_length, batch_size, fp16)
 
 
 def replace_dir(src: str | Path, dst: str | Path) -> None:
@@ -152,7 +161,7 @@ def replace_dir(src: str | Path, dst: str | Path) -> None:
     shutil.rmtree(old, ignore_errors=True)
 
 
-def save_checkpoint(tagger: PhoBERTTagger, out_dir: str | Path) -> None:
+def save_checkpoint(tagger: PhoBERTModel, out_dir: str | Path) -> None:
     """Replace `out_dir`. If saving fails, the previous best checkpoint stays in place (see `replace_dir`)."""
     out_dir = Path(out_dir).resolve()
     out_dir.parent.mkdir(parents=True, exist_ok=True)
@@ -165,26 +174,29 @@ def save_checkpoint(tagger: PhoBERTTagger, out_dir: str | Path) -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, out_dir: str | Path,
-        evaluate: Callable[[PhoBERTTagger], dict]) -> dict:
-    """Train and keep the epoch with the best dev exact micro-F1 in `out_dir`.
+class EpochResult(NamedTuple):
+    score: float  # the metric that selects the checkpoint
+    fields: dict  # saved in this epoch's history row
+    text: str  # printed after the loss
 
-    `evaluate` returns stage1_scores on inference-mode dev tokens. Effective batch is
-    batch_size x gradient_accumulation_steps; the loader always pads to the longest in the batch.
+
+def train_epochs(wrapper: PhoBERTModel, features: Sequence[dict], collate_fn: Callable, config: dict, seed: int,
+                 out_dir: str | Path, evaluate: Callable[[PhoBERTModel], EpochResult]) -> dict:
+    """Train both PhoBERT stages and keep the epoch with the best `EpochResult.score` in `out_dir`.
+
+    Effective batch is batch_size x gradient_accumulation_steps; `collate_fn` pads to the longest in the batch.
     """
-    model, device, accumulation = tagger.model, tagger.device, config["gradient_accumulation_steps"]
-    examples = [training_example(tagger.tokenizer, rec, tagger.max_length) for rec in train]
+    model, device, accumulation = wrapper.model, wrapper.device, config["gradient_accumulation_steps"]
     loader = torch.utils.data.DataLoader(
-        [features for features, _ in examples], batch_size=tagger.batch_size, shuffle=True,
-        generator=torch.Generator().manual_seed(seed),
-        collate_fn=DataCollatorForTokenClassification(tagger.tokenizer, label_pad_token_id=IGNORE_INDEX),
+        list(features), batch_size=wrapper.batch_size, shuffle=True,
+        generator=torch.Generator().manual_seed(seed), collate_fn=collate_fn,
     )
     total_steps = math.ceil(len(loader) / accumulation) * config["epochs"]
     optimizer = torch.optim.AdamW(model.parameters(), lr=config["lr"], weight_decay=config["weight_decay"])
     scheduler = get_linear_schedule_with_warmup(optimizer, int(total_steps * config["warmup_ratio"]), total_steps)
-    scaler = torch.amp.GradScaler("cuda", enabled=tagger.fp16)
+    scaler = torch.amp.GradScaler("cuda", enabled=wrapper.fp16)
 
-    history, best_f1, best_epoch = [], -1.0, 0
+    history, best_score, best_epoch = [], -1.0, 0
     for epoch in range(1, config["epochs"] + 1):
         t0 = time.perf_counter()
         model.train()
@@ -192,7 +204,7 @@ def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, o
         total_loss = 0.0
         for i, batch in enumerate(loader, 1):
             batch = {k: v.to(device) for k, v in batch.items()}
-            with torch.autocast(device_type=device, dtype=torch.float16, enabled=tagger.fp16):
+            with torch.autocast(device_type=device, dtype=torch.float16, enabled=wrapper.fp16):
                 loss = model(**batch).loss
             if not torch.isfinite(loss):
                 raise FloatingPointError(f"non-finite loss at epoch {epoch}, batch {i}")
@@ -208,22 +220,42 @@ def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, o
                     scheduler.step()
                 optimizer.zero_grad(set_to_none=True)
         train_seconds = time.perf_counter() - t0
-        scores = evaluate(tagger)
-        exact = scores["exact"]
-        f1 = exact["micro"]["f1"]
-        improved = f1 > best_f1
+        result = evaluate(wrapper)
+        improved = result.score > best_score
         if improved:
-            best_f1, best_epoch = f1, epoch
-            save_checkpoint(tagger, out_dir)
+            best_score, best_epoch = result.score, epoch
+            save_checkpoint(wrapper, out_dir)
         history.append({
-            "epoch": epoch, "train_loss": total_loss / len(loader), "exact_micro_f1": f1,
-            "exact_macro_f1": exact["macro_f1"], "partial_micro_f1": scores["partial"]["micro"]["f1"],
-            "partial_macro_f1": scores["partial"]["macro_f1"], "train_seconds": round(train_seconds, 1),
-            "seconds": round(time.perf_counter() - t0, 1),
+            "epoch": epoch, "train_loss": total_loss / len(loader), **result.fields,
+            "train_seconds": round(train_seconds, 1), "seconds": round(time.perf_counter() - t0, 1),
         })
         h = history[-1]
-        print(f"epoch {epoch}/{config['epochs']} loss {h['train_loss']:.4f} dev exact micro {f1:.4f} "
-              f"macro {h['exact_macro_f1']:.4f} partial micro {h['partial_micro_f1']:.4f} "
+        print(f"epoch {epoch}/{config['epochs']} loss {h['train_loss']:.4f} {result.text} "
               f"({h['seconds']}s){' *best' if improved else ''}", flush=True)
-    return {"history": history, "best_epoch": best_epoch, "best_exact_micro_f1": best_f1,
+    return {"history": history, "best_epoch": best_epoch, "best_score": best_score}
+
+
+def fit(tagger: PhoBERTTagger, train: Sequence[dict], config: dict, seed: int, out_dir: str | Path,
+        evaluate: Callable[[PhoBERTTagger], dict]) -> dict:
+    """Train stage 1 and keep the epoch with the best dev exact micro-F1 in `out_dir`.
+
+    `evaluate` returns stage1_scores on inference-mode dev tokens.
+    """
+    examples = [training_example(tagger.tokenizer, rec, tagger.max_length) for rec in train]
+
+    def report(model: PhoBERTTagger) -> EpochResult:
+        scores = evaluate(model)
+        exact, partial = scores["exact"], scores["partial"]
+        f1 = exact["micro"]["f1"]
+        return EpochResult(f1, {
+            "exact_micro_f1": f1, "exact_macro_f1": exact["macro_f1"],
+            "partial_micro_f1": partial["micro"]["f1"], "partial_macro_f1": partial["macro_f1"],
+        }, f"dev exact micro {f1:.4f} macro {exact['macro_f1']:.4f} partial micro {partial['micro']['f1']:.4f}")
+
+    result = train_epochs(
+        tagger, [features for features, _ in examples],
+        DataCollatorForTokenClassification(tagger.tokenizer, label_pad_token_id=IGNORE_INDEX),
+        config, seed, out_dir, report,
+    )
+    return {"history": result["history"], "best_epoch": result["best_epoch"], "best_exact_micro_f1": result["best_score"],
             "train_truncated": sum(truncated for _, truncated in examples), "train_comments": len(examples)}
