@@ -108,6 +108,28 @@ def test_failed_swap_keeps_the_previous_checkpoint(tmp_path, monkeypatch):
     assert not list(tmp_path.glob(".*.tmp"))
 
 
+def test_checkpoint_retries_transient_windows_lock(tmp_path, monkeypatch):
+    from src import utils
+
+    out = tmp_path / "ckpt"
+    save_checkpoint(_saved("previous"), out)
+    real_replace, calls = os.replace, []
+
+    def locked_once(src, dst):
+        calls.append(dst)
+        if len(calls) == 2:
+            raise PermissionError("transient Windows lock")
+        real_replace(src, dst)
+
+    monkeypatch.setattr(utils, "_WINDOWS", True)
+    monkeypatch.setattr(os, "replace", locked_once)
+    monkeypatch.setattr(utils.time, "sleep", lambda _: None)
+    save_checkpoint(_saved("new"), out)
+    assert (out / "weights").read_text() == "new"
+    assert len(calls) == 3
+    assert not list(tmp_path.glob(".*.tmp"))
+
+
 def test_failed_restore_leaves_the_previous_checkpoint_on_disk(tmp_path, monkeypatch):
     out = tmp_path / "ckpt"
     save_checkpoint(_saved("best so far"), out)

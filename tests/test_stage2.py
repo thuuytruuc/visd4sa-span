@@ -33,7 +33,7 @@ def test_lr_and_majority_on_toy_data(tmp_path):
 def test_write_table(tmp_path):
     write_table([{"setting": "Exact & 50%", "micro F1": 0.5906, "gold": 3}], tmp_path / "t", "SER&ACC #1")
     rows = list(csv.DictReader(open(tmp_path / "t.csv")))
-    assert rows == [{"setting": "Exact & 50%", "micro F1": "0.5906", "gold": "3"}]
+    assert rows == [{"setting": "Exact & 50%", "micro F1": "59.06", "gold": "3"}]  # as in the .tex
     tex = (tmp_path / "t.tex").read_text()
     assert r"Exact \& 50\% & 59.06 & 3 \\" in tex
     assert r"\caption{SER\&ACC \#1}" in tex and r"\label{tab:t}" in tex
@@ -64,5 +64,5 @@ def test_predict_rejects_models_of_the_wrong_kind():
 
     with pytest.raises(TypeError):
         predict_spans(["Pin trâu."], models=("crf", "lr"))  # checked before any checkpoint is read
-    with pytest.raises(NotImplementedError):
-        predict("Pin trâu.", system="dl")
+    with pytest.raises(TypeError):
+        predict("Pin trâu.", system="dl", models=("tagger", "classifier"))

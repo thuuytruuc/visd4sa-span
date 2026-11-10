@@ -7,3 +7,5 @@ gradient_accumulation_steps: 1
 max_length: 256
 warmup_ratio: 0.1
 fp16: true
+weight_decay: 0.0
+max_grad_norm: 1.0

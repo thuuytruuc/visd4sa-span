@@ -77,7 +77,8 @@ def env(stage1, base_model, tmp_path, monkeypatch):
 
 
 def _args(**overrides) -> argparse.Namespace:
-    values = {"seed": 42, "limit": None, "epochs": None, "batch_size": None, "accumulation": None, "name": None}
+    values = {"seed": 42, "limit": None, "epochs": None, "batch_size": None, "accumulation": None, "name": None,
+              "allow_dirty": False, "require_cuda": False}
     return argparse.Namespace(**{**values, **overrides})
 
 
@@ -94,6 +95,7 @@ def test_real_run_writes_a_finished_pair_with_the_starting_commit(stage1, env, m
     record = json.loads((env.results / "e1_phobert_dev_42.json").read_text(encoding="utf-8"))
     assert record["commit"] == "start"
     assert "selected_on_grid_edge" not in record["config"]  # would differ between comparable seeds
+    assert record["metrics"]["checkpoint_sha256"] == utils.dir_sha256(env.checkpoints / "phobert_token_seed42")
 
 
 def test_crash_keeps_the_previous_checkpoint_and_results(stage1, env, monkeypatch):
@@ -112,11 +114,14 @@ def test_crash_keeps_the_previous_checkpoint_and_results(stage1, env, monkeypatc
     assert (_weights(checkpoint), results.read_bytes()) == before
 
 
-def test_named_run_leaves_the_real_checkpoint_alone(stage1, env):
-    stage1.run_phobert(env.config, _args(name="side_experiment"))
-    assert (env.checkpoints / "side_experiment").is_dir()
-    assert (env.results / "side_experiment.json").exists()
-    assert not (env.checkpoints / "phobert_token_seed42").exists()
+def test_named_runs_leave_the_real_checkpoint_alone_and_keep_the_seed(stage1, env):
+    for seed in (42, 1234):
+        stage1.run_phobert(env.config, _args(seed=seed, name="side_experiment"))
+    stage1.run_phobert(env.config, _args(name="side_experiment", epochs=1))
+    assert {p.name for p in env.checkpoints.iterdir()} == {
+        "side_experiment_seed42", "side_experiment_seed1234", "side_experiment_seed42_debug"}
+    assert {p.name for p in env.results.glob("side_experiment_*.json")} == {
+        "side_experiment_42.json", "side_experiment_1234.json", "side_experiment_42_debug.json"}
 
 
 @pytest.mark.parametrize("flags", [{"epochs": 1}, {"limit": 2}])
@@ -139,6 +144,18 @@ def test_debug_run_may_use_a_dirty_tree(stage1, env, monkeypatch):
     monkeypatch.setattr(stage1, "git_commit", lambda: "abc-dirty")
     stage1.run_phobert(env.config, _args(limit=2))
     assert (env.results / "e1_phobert_dev_42_debug.json").exists()
+
+
+def test_explicit_dirty_run_archives_actual_source(stage1, env, monkeypatch):
+    monkeypatch.setattr(stage1, "git_commit", lambda: "abc-dirty")
+    (stage1.ROOT / "requirements.txt").write_text("example==1.0\n", encoding="utf-8")
+    stage1.run_phobert(env.config, _args(allow_dirty=True))
+    record = json.loads((env.results / "e1_phobert_dev_42.json").read_text(encoding="utf-8"))
+    digest = record["config"]["source_sha256"]
+    snapshot = stage1.ROOT / "logs" / "source_snapshots" / digest
+    assert record["commit"] == "abc-dirty"
+    assert (snapshot / "requirements.txt").read_text(encoding="utf-8") == "example==1.0\n"
+    assert (snapshot / "manifest.json").exists()
 
 
 def test_effective_batch_must_match_the_spec(stage1, env, monkeypatch):
@@ -200,6 +217,8 @@ def test_summarize_refuses_seeds_that_differ(stage1, env):
     ["--model", "phobert", "--summarize", "--epochs", "3"],
     ["--model", "phobert", "--summarize", "--limit", "5"],
     ["--model", "phobert", "--summarize", "--name", "x"],
+    ["--model", "crf", "--require-cuda"],
+    ["--model", "phobert", "--summarize", "--allow-dirty"],
 ])
 def test_flags_that_would_be_ignored_are_rejected(stage1, monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["04_train_stage1.py", "--config", "unused.yaml", *argv])

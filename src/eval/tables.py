@@ -28,14 +28,17 @@ def _tex_escape(text: str) -> str:
 
 
 def write_table(rows: Sequence[dict], stem: str | Path, caption: str = "") -> None:
-    """Write `stem`.csv (raw values) and `stem`.tex (floats as percentages, 2 decimals)."""
+    """Write `stem`.csv and `stem`.tex, both with floats as percentages (2 decimals), as the report prints them.
+
+    Floats are fractions; pass any other number (a hyperparameter such as C) as a string. Raw values stay in the
+    results JSON."""
     stem = Path(stem)
     stem.parent.mkdir(parents=True, exist_ok=True)
     columns = list(rows[0])
     with open(stem.with_suffix(".csv"), "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=columns)
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows({c: _fmt(row.get(c)) for c in columns} for row in rows)
     lines = [
         r"\begin{table}[t]", r"\centering", r"\small",
         r"\begin{tabular}{l" + "r" * (len(columns) - 1) + "}", r"\toprule",

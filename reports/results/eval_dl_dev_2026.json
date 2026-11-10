@@ -1,0 +1,1457 @@
+{
+  "name": "eval_dl_dev_2026",
+  "time": "2026-11-10T15:31:21+00:00",
+  "commit": "abd45992f526995b1de9ebd16c151ebb413b1cdd",
+  "config": {
+    "system": "dl",
+    "split": "dev",
+    "seed": 2026,
+    "device": "cuda",
+    "fp16": true,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "max_length": {
+      "stage1": 256,
+      "stage2": 256
+    },
+    "checkpoint": {
+      "stage1": {
+        "path": "checkpoints/phobert_token_seed2026",
+        "sha256": "a73c557ea11a04b6e49fc8d0de39e1125ce7f9c96b23d7fffade6c60605ea977",
+        "trained_commit": "a9ff458254a42209a9eaecc51aacbb21f9f36a82-dirty",
+        "verified_by": "dev score"
+      },
+      "stage2": {
+        "path": "checkpoints/phobert_seq_seed2026",
+        "sha256": "cb909c3c7cd993d5346d214c36c576d270d083c4a3dece69ccb41aaefefded0e",
+        "trained_commit": "abc100e365eec9ca59b369c1d835eb2729318e87",
+        "verified_by": "dev score"
+      }
+    }
+  },
+  "metrics": {
+    "stage1": {
+      "exact": {
+        "micro": {
+          "precision": 0.5509169884169884,
+          "recall": 0.6373534338358459,
+          "f1": 0.5909914574165157,
+          "tp": 2283,
+          "pred": 4144,
+          "gold": 3582
+        },
+        "macro_f1": 0.554363147580686,
+        "per_label": {
+          "BATTERY": {
+            "precision": 0.6411483253588517,
+            "recall": 0.7015706806282722,
+            "f1": 0.67,
+            "tp": 402,
+            "pred": 627,
+            "gold": 573
+          },
+          "CAMERA": {
+            "precision": 0.643646408839779,
+            "recall": 0.7327044025157232,
+            "f1": 0.6852941176470587,
+            "tp": 233,
+            "pred": 362,
+            "gold": 318
+          },
+          "DESIGN": {
+            "precision": 0.632183908045977,
+            "recall": 0.7051282051282052,
+            "f1": 0.6666666666666666,
+            "tp": 165,
+            "pred": 261,
+            "gold": 234
+          },
+          "FEATURES": {
+            "precision": 0.47161572052401746,
+            "recall": 0.5639686684073107,
+            "f1": 0.5136741973840667,
+            "tp": 216,
+            "pred": 458,
+            "gold": 383
+          },
+          "GENERAL": {
+            "precision": 0.5594855305466238,
+            "recall": 0.6508728179551122,
+            "f1": 0.6017291066282421,
+            "tp": 522,
+            "pred": 933,
+            "gold": 802
+          },
+          "PERFORMANCE": {
+            "precision": 0.5252051582649473,
+            "recall": 0.6062246278755075,
+            "f1": 0.5628140703517588,
+            "tp": 448,
+            "pred": 853,
+            "gold": 739
+          },
+          "PRICE": {
+            "precision": 0.38372093023255816,
+            "recall": 0.4888888888888889,
+            "f1": 0.42996742671009774,
+            "tp": 66,
+            "pred": 172,
+            "gold": 135
+          },
+          "SCREEN": {
+            "precision": 0.4913294797687861,
+            "recall": 0.5902777777777778,
+            "f1": 0.5362776025236593,
+            "tp": 85,
+            "pred": 173,
+            "gold": 144
+          },
+          "SER&ACC": {
+            "precision": 0.4861111111111111,
+            "recall": 0.5932203389830508,
+            "f1": 0.5343511450381679,
+            "tp": 140,
+            "pred": 288,
+            "gold": 236
+          },
+          "STORAGE": {
+            "precision": 0.35294117647058826,
+            "recall": 0.3333333333333333,
+            "f1": 0.34285714285714286,
+            "tp": 6,
+            "pred": 17,
+            "gold": 18
+          }
+        }
+      },
+      "partial": {
+        "micro": {
+          "precision": 0.7736486486486487,
+          "recall": 0.8950307091010609,
+          "f1": 0.8299249288118044,
+          "tp": 3206,
+          "pred": 4144,
+          "gold": 3582
+        },
+        "macro_f1": 0.8116814633191842,
+        "per_label": {
+          "BATTERY": {
+            "precision": 0.8628389154704944,
+            "recall": 0.944153577661431,
+            "f1": 0.9016666666666667,
+            "tp": 541,
+            "pred": 627,
+            "gold": 573
+          },
+          "CAMERA": {
+            "precision": 0.8314917127071824,
+            "recall": 0.9465408805031447,
+            "f1": 0.8852941176470588,
+            "tp": 301,
+            "pred": 362,
+            "gold": 318
+          },
+          "DESIGN": {
+            "precision": 0.789272030651341,
+            "recall": 0.8803418803418803,
+            "f1": 0.8323232323232324,
+            "tp": 206,
+            "pred": 261,
+            "gold": 234
+          },
+          "FEATURES": {
+            "precision": 0.7292576419213974,
+            "recall": 0.8720626631853786,
+            "f1": 0.7942925089179548,
+            "tp": 334,
+            "pred": 458,
+            "gold": 383
+          },
+          "GENERAL": {
+            "precision": 0.7577706323687031,
+            "recall": 0.8815461346633416,
+            "f1": 0.814985590778098,
+            "tp": 707,
+            "pred": 933,
+            "gold": 802
+          },
+          "PERFORMANCE": {
+            "precision": 0.7737397420867527,
+            "recall": 0.8930987821380244,
+            "f1": 0.829145728643216,
+            "tp": 660,
+            "pred": 853,
+            "gold": 739
+          },
+          "PRICE": {
+            "precision": 0.6627906976744186,
+            "recall": 0.8444444444444444,
+            "f1": 0.742671009771987,
+            "tp": 114,
+            "pred": 172,
+            "gold": 135
+          },
+          "SCREEN": {
+            "precision": 0.7283236994219653,
+            "recall": 0.875,
+            "f1": 0.7949526813880126,
+            "tp": 126,
+            "pred": 173,
+            "gold": 144
+          },
+          "SER&ACC": {
+            "precision": 0.7083333333333334,
+            "recall": 0.864406779661017,
+            "f1": 0.7786259541984732,
+            "tp": 204,
+            "pred": 288,
+            "gold": 236
+          },
+          "STORAGE": {
+            "precision": 0.7647058823529411,
+            "recall": 0.7222222222222222,
+            "f1": 0.7428571428571428,
+            "tp": 13,
+            "pred": 17,
+            "gold": 18
+          }
+        }
+      }
+    },
+    "stage1_confusion": {
+      "labels": [
+        "BATTERY",
+        "CAMERA",
+        "DESIGN",
+        "FEATURES",
+        "GENERAL",
+        "PERFORMANCE",
+        "PRICE",
+        "SCREEN",
+        "SER&ACC",
+        "STORAGE",
+        "NO_SPAN"
+      ],
+      "matrix": [
+        [
+          541,
+          1,
+          1,
+          4,
+          2,
+          8,
+          0,
+          0,
+          1,
+          0,
+          15
+        ],
+        [
+          0,
+          301,
+          3,
+          2,
+          0,
+          2,
+          0,
+          0,
+          0,
+          0,
+          10
+        ],
+        [
+          3,
+          2,
+          206,
+          6,
+          2,
+          1,
+          0,
+          3,
+          1,
+          1,
+          9
+        ],
+        [
+          3,
+          2,
+          4,
+          334,
+          2,
+          8,
+          1,
+          3,
+          2,
+          0,
+          24
+        ],
+        [
+          2,
+          2,
+          3,
+          4,
+          707,
+          6,
+          7,
+          1,
+          4,
+          0,
+          66
+        ],
+        [
+          1,
+          2,
+          1,
+          11,
+          16,
+          660,
+          0,
+          5,
+          0,
+          0,
+          43
+        ],
+        [
+          0,
+          0,
+          0,
+          0,
+          7,
+          2,
+          114,
+          0,
+          1,
+          0,
+          11
+        ],
+        [
+          0,
+          2,
+          2,
+          1,
+          1,
+          5,
+          0,
+          126,
+          0,
+          0,
+          7
+        ],
+        [
+          3,
+          0,
+          1,
+          0,
+          6,
+          2,
+          3,
+          0,
+          204,
+          0,
+          17
+        ],
+        [
+          0,
+          0,
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          13,
+          4
+        ],
+        [
+          74,
+          50,
+          39,
+          96,
+          190,
+          159,
+          47,
+          35,
+          75,
+          3,
+          0
+        ]
+      ]
+    },
+    "stage2_oracle": {
+      "accuracy": 0.9489112227805695,
+      "macro_f1": 0.8900295262073689,
+      "per_class": {
+        "POSITIVE": {
+          "precision": 0.9689685314685315,
+          "recall": 0.9655923344947736,
+          "f1": 0.9672774869109948,
+          "support": 2296
+        },
+        "NEGATIVE": {
+          "precision": 0.9433611884865367,
+          "recall": 0.9566854990583804,
+          "f1": 0.9499766245909304,
+          "support": 1062
+        },
+        "NEUTRAL": {
+          "precision": 0.7649769585253456,
+          "recall": 0.7410714285714286,
+          "f1": 0.7528344671201814,
+          "support": 224
+        }
+      },
+      "confusion": {
+        "labels": [
+          "POSITIVE",
+          "NEGATIVE",
+          "NEUTRAL"
+        ],
+        "matrix": [
+          [
+            2217,
+            41,
+            38
+          ],
+          [
+            33,
+            1016,
+            13
+          ],
+          [
+            38,
+            20,
+            166
+          ]
+        ]
+      }
+    },
+    "stage2_table": [
+      {
+        "model": "PhoBERT",
+        "accuracy": 0.9489112227805695,
+        "macro F1": 0.8900295262073689,
+        "POSITIVE F1": 0.9672774869109948,
+        "NEGATIVE F1": 0.9499766245909304,
+        "NEUTRAL F1": 0.7528344671201814,
+        "NEUTRAL R": 0.7410714285714286
+      }
+    ],
+    "triple_oracle": {
+      "exact": {
+        "micro": {
+          "precision": 0.9489112227805695,
+          "recall": 0.9489112227805695,
+          "f1": 0.9489112227805695,
+          "tp": 3399,
+          "pred": 3582,
+          "gold": 3582
+        },
+        "macro_f1": 0.8741645020001182,
+        "per_label": {
+          "BATTERY#NEGATIVE": {
+            "precision": 0.9180327868852459,
+            "recall": 0.96,
+            "f1": 0.9385474860335195,
+            "tp": 168,
+            "pred": 183,
+            "gold": 175
+          },
+          "BATTERY#NEUTRAL": {
+            "precision": 0.7872340425531915,
+            "recall": 0.7551020408163265,
+            "f1": 0.7708333333333333,
+            "tp": 37,
+            "pred": 47,
+            "gold": 49
+          },
+          "BATTERY#POSITIVE": {
+            "precision": 0.9591836734693877,
+            "recall": 0.9426934097421203,
+            "f1": 0.9508670520231213,
+            "tp": 329,
+            "pred": 343,
+            "gold": 349
+          },
+          "CAMERA#NEGATIVE": {
+            "precision": 0.967032967032967,
+            "recall": 0.9361702127659575,
+            "f1": 0.9513513513513513,
+            "tp": 88,
+            "pred": 91,
+            "gold": 94
+          },
+          "CAMERA#NEUTRAL": {
+            "precision": 0.8611111111111112,
+            "recall": 0.8611111111111112,
+            "f1": 0.8611111111111112,
+            "tp": 31,
+            "pred": 36,
+            "gold": 36
+          },
+          "CAMERA#POSITIVE": {
+            "precision": 0.9685863874345549,
+            "recall": 0.9840425531914894,
+            "f1": 0.9762532981530342,
+            "tp": 185,
+            "pred": 191,
+            "gold": 188
+          },
+          "DESIGN#NEGATIVE": {
+            "precision": 0.9767441860465116,
+            "recall": 0.9130434782608695,
+            "f1": 0.9438202247191011,
+            "tp": 42,
+            "pred": 43,
+            "gold": 46
+          },
+          "DESIGN#NEUTRAL": {
+            "precision": 0.42857142857142855,
+            "recall": 0.75,
+            "f1": 0.5454545454545454,
+            "tp": 3,
+            "pred": 7,
+            "gold": 4
+          },
+          "DESIGN#POSITIVE": {
+            "precision": 0.9782608695652174,
+            "recall": 0.9782608695652174,
+            "f1": 0.9782608695652174,
+            "tp": 180,
+            "pred": 184,
+            "gold": 184
+          },
+          "FEATURES#NEGATIVE": {
+            "precision": 0.9581589958158996,
+            "recall": 0.9662447257383966,
+            "f1": 0.9621848739495799,
+            "tp": 229,
+            "pred": 239,
+            "gold": 237
+          },
+          "FEATURES#NEUTRAL": {
+            "precision": 0.35294117647058826,
+            "recall": 0.42857142857142855,
+            "f1": 0.3870967741935484,
+            "tp": 6,
+            "pred": 17,
+            "gold": 14
+          },
+          "FEATURES#POSITIVE": {
+            "precision": 0.937007874015748,
+            "recall": 0.9015151515151515,
+            "f1": 0.9189189189189189,
+            "tp": 119,
+            "pred": 127,
+            "gold": 132
+          },
+          "GENERAL#NEGATIVE": {
+            "precision": 0.9354838709677419,
+            "recall": 0.9747899159663865,
+            "f1": 0.9547325102880658,
+            "tp": 116,
+            "pred": 124,
+            "gold": 119
+          },
+          "GENERAL#NEUTRAL": {
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307692,
+            "tp": 25,
+            "pred": 30,
+            "gold": 35
+          },
+          "GENERAL#POSITIVE": {
+            "precision": 0.9799382716049383,
+            "recall": 0.9799382716049383,
+            "f1": 0.9799382716049383,
+            "tp": 635,
+            "pred": 648,
+            "gold": 648
+          },
+          "PERFORMANCE#NEGATIVE": {
+            "precision": 0.9433962264150944,
+            "recall": 0.9689922480620154,
+            "f1": 0.9560229445506692,
+            "tp": 250,
+            "pred": 265,
+            "gold": 258
+          },
+          "PERFORMANCE#NEUTRAL": {
+            "precision": 0.7586206896551724,
+            "recall": 0.6470588235294118,
+            "f1": 0.6984126984126984,
+            "tp": 22,
+            "pred": 29,
+            "gold": 34
+          },
+          "PERFORMANCE#POSITIVE": {
+            "precision": 0.9752808988764045,
+            "recall": 0.970917225950783,
+            "f1": 0.9730941704035874,
+            "tp": 434,
+            "pred": 445,
+            "gold": 447
+          },
+          "PRICE#NEGATIVE": {
+            "precision": 0.7894736842105263,
+            "recall": 0.7894736842105263,
+            "f1": 0.7894736842105263,
+            "tp": 15,
+            "pred": 19,
+            "gold": 19
+          },
+          "PRICE#NEUTRAL": {
+            "precision": 0.8611111111111112,
+            "recall": 0.8378378378378378,
+            "f1": 0.8493150684931507,
+            "tp": 31,
+            "pred": 36,
+            "gold": 37
+          },
+          "PRICE#POSITIVE": {
+            "precision": 0.925,
+            "recall": 0.9367088607594937,
+            "f1": 0.9308176100628932,
+            "tp": 74,
+            "pred": 80,
+            "gold": 79
+          },
+          "SCREEN#NEGATIVE": {
+            "precision": 0.9516129032258065,
+            "recall": 0.9672131147540983,
+            "f1": 0.959349593495935,
+            "tp": 59,
+            "pred": 62,
+            "gold": 61
+          },
+          "SCREEN#NEUTRAL": {
+            "precision": 0.5714285714285714,
+            "recall": 0.5714285714285714,
+            "f1": 0.5714285714285714,
+            "tp": 4,
+            "pred": 7,
+            "gold": 7
+          },
+          "SCREEN#POSITIVE": {
+            "precision": 0.9466666666666667,
+            "recall": 0.9342105263157895,
+            "f1": 0.9403973509933775,
+            "tp": 71,
+            "pred": 75,
+            "gold": 76
+          },
+          "SER&ACC#NEGATIVE": {
+            "precision": 0.9591836734693877,
+            "recall": 0.9215686274509803,
+            "f1": 0.9400000000000001,
+            "tp": 47,
+            "pred": 49,
+            "gold": 51
+          },
+          "SER&ACC#NEUTRAL": {
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "tp": 3,
+            "pred": 4,
+            "gold": 4
+          },
+          "SER&ACC#POSITIVE": {
+            "precision": 0.9726775956284153,
+            "recall": 0.9834254143646409,
+            "f1": 0.978021978021978,
+            "tp": 178,
+            "pred": 183,
+            "gold": 181
+          },
+          "STORAGE#NEGATIVE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "pred": 2,
+            "gold": 2
+          },
+          "STORAGE#NEUTRAL": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 4,
+            "pred": 4,
+            "gold": 4
+          },
+          "STORAGE#POSITIVE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 12,
+            "pred": 12,
+            "gold": 12
+          }
+        }
+      },
+      "partial": {
+        "micro": {
+          "precision": 0.9489112227805695,
+          "recall": 0.9489112227805695,
+          "f1": 0.9489112227805695,
+          "tp": 3399,
+          "pred": 3582,
+          "gold": 3582
+        },
+        "macro_f1": 0.8741645020001182,
+        "per_label": {
+          "BATTERY#NEGATIVE": {
+            "precision": 0.9180327868852459,
+            "recall": 0.96,
+            "f1": 0.9385474860335195,
+            "tp": 168,
+            "pred": 183,
+            "gold": 175
+          },
+          "BATTERY#NEUTRAL": {
+            "precision": 0.7872340425531915,
+            "recall": 0.7551020408163265,
+            "f1": 0.7708333333333333,
+            "tp": 37,
+            "pred": 47,
+            "gold": 49
+          },
+          "BATTERY#POSITIVE": {
+            "precision": 0.9591836734693877,
+            "recall": 0.9426934097421203,
+            "f1": 0.9508670520231213,
+            "tp": 329,
+            "pred": 343,
+            "gold": 349
+          },
+          "CAMERA#NEGATIVE": {
+            "precision": 0.967032967032967,
+            "recall": 0.9361702127659575,
+            "f1": 0.9513513513513513,
+            "tp": 88,
+            "pred": 91,
+            "gold": 94
+          },
+          "CAMERA#NEUTRAL": {
+            "precision": 0.8611111111111112,
+            "recall": 0.8611111111111112,
+            "f1": 0.8611111111111112,
+            "tp": 31,
+            "pred": 36,
+            "gold": 36
+          },
+          "CAMERA#POSITIVE": {
+            "precision": 0.9685863874345549,
+            "recall": 0.9840425531914894,
+            "f1": 0.9762532981530342,
+            "tp": 185,
+            "pred": 191,
+            "gold": 188
+          },
+          "DESIGN#NEGATIVE": {
+            "precision": 0.9767441860465116,
+            "recall": 0.9130434782608695,
+            "f1": 0.9438202247191011,
+            "tp": 42,
+            "pred": 43,
+            "gold": 46
+          },
+          "DESIGN#NEUTRAL": {
+            "precision": 0.42857142857142855,
+            "recall": 0.75,
+            "f1": 0.5454545454545454,
+            "tp": 3,
+            "pred": 7,
+            "gold": 4
+          },
+          "DESIGN#POSITIVE": {
+            "precision": 0.9782608695652174,
+            "recall": 0.9782608695652174,
+            "f1": 0.9782608695652174,
+            "tp": 180,
+            "pred": 184,
+            "gold": 184
+          },
+          "FEATURES#NEGATIVE": {
+            "precision": 0.9581589958158996,
+            "recall": 0.9662447257383966,
+            "f1": 0.9621848739495799,
+            "tp": 229,
+            "pred": 239,
+            "gold": 237
+          },
+          "FEATURES#NEUTRAL": {
+            "precision": 0.35294117647058826,
+            "recall": 0.42857142857142855,
+            "f1": 0.3870967741935484,
+            "tp": 6,
+            "pred": 17,
+            "gold": 14
+          },
+          "FEATURES#POSITIVE": {
+            "precision": 0.937007874015748,
+            "recall": 0.9015151515151515,
+            "f1": 0.9189189189189189,
+            "tp": 119,
+            "pred": 127,
+            "gold": 132
+          },
+          "GENERAL#NEGATIVE": {
+            "precision": 0.9354838709677419,
+            "recall": 0.9747899159663865,
+            "f1": 0.9547325102880658,
+            "tp": 116,
+            "pred": 124,
+            "gold": 119
+          },
+          "GENERAL#NEUTRAL": {
+            "precision": 0.8333333333333334,
+            "recall": 0.7142857142857143,
+            "f1": 0.7692307692307692,
+            "tp": 25,
+            "pred": 30,
+            "gold": 35
+          },
+          "GENERAL#POSITIVE": {
+            "precision": 0.9799382716049383,
+            "recall": 0.9799382716049383,
+            "f1": 0.9799382716049383,
+            "tp": 635,
+            "pred": 648,
+            "gold": 648
+          },
+          "PERFORMANCE#NEGATIVE": {
+            "precision": 0.9433962264150944,
+            "recall": 0.9689922480620154,
+            "f1": 0.9560229445506692,
+            "tp": 250,
+            "pred": 265,
+            "gold": 258
+          },
+          "PERFORMANCE#NEUTRAL": {
+            "precision": 0.7586206896551724,
+            "recall": 0.6470588235294118,
+            "f1": 0.6984126984126984,
+            "tp": 22,
+            "pred": 29,
+            "gold": 34
+          },
+          "PERFORMANCE#POSITIVE": {
+            "precision": 0.9752808988764045,
+            "recall": 0.970917225950783,
+            "f1": 0.9730941704035874,
+            "tp": 434,
+            "pred": 445,
+            "gold": 447
+          },
+          "PRICE#NEGATIVE": {
+            "precision": 0.7894736842105263,
+            "recall": 0.7894736842105263,
+            "f1": 0.7894736842105263,
+            "tp": 15,
+            "pred": 19,
+            "gold": 19
+          },
+          "PRICE#NEUTRAL": {
+            "precision": 0.8611111111111112,
+            "recall": 0.8378378378378378,
+            "f1": 0.8493150684931507,
+            "tp": 31,
+            "pred": 36,
+            "gold": 37
+          },
+          "PRICE#POSITIVE": {
+            "precision": 0.925,
+            "recall": 0.9367088607594937,
+            "f1": 0.9308176100628932,
+            "tp": 74,
+            "pred": 80,
+            "gold": 79
+          },
+          "SCREEN#NEGATIVE": {
+            "precision": 0.9516129032258065,
+            "recall": 0.9672131147540983,
+            "f1": 0.959349593495935,
+            "tp": 59,
+            "pred": 62,
+            "gold": 61
+          },
+          "SCREEN#NEUTRAL": {
+            "precision": 0.5714285714285714,
+            "recall": 0.5714285714285714,
+            "f1": 0.5714285714285714,
+            "tp": 4,
+            "pred": 7,
+            "gold": 7
+          },
+          "SCREEN#POSITIVE": {
+            "precision": 0.9466666666666667,
+            "recall": 0.9342105263157895,
+            "f1": 0.9403973509933775,
+            "tp": 71,
+            "pred": 75,
+            "gold": 76
+          },
+          "SER&ACC#NEGATIVE": {
+            "precision": 0.9591836734693877,
+            "recall": 0.9215686274509803,
+            "f1": 0.9400000000000001,
+            "tp": 47,
+            "pred": 49,
+            "gold": 51
+          },
+          "SER&ACC#NEUTRAL": {
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "tp": 3,
+            "pred": 4,
+            "gold": 4
+          },
+          "SER&ACC#POSITIVE": {
+            "precision": 0.9726775956284153,
+            "recall": 0.9834254143646409,
+            "f1": 0.978021978021978,
+            "tp": 178,
+            "pred": 183,
+            "gold": 181
+          },
+          "STORAGE#NEGATIVE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "pred": 2,
+            "gold": 2
+          },
+          "STORAGE#NEUTRAL": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 4,
+            "pred": 4,
+            "gold": 4
+          },
+          "STORAGE#POSITIVE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 12,
+            "pred": 12,
+            "gold": 12
+          }
+        }
+      }
+    },
+    "triple_pipeline": {
+      "exact": {
+        "micro": {
+          "precision": 0.5282335907335908,
+          "recall": 0.6111111111111112,
+          "f1": 0.5666580377944603,
+          "tp": 2189,
+          "pred": 4144,
+          "gold": 3582
+        },
+        "macro_f1": 0.4535741775485969,
+        "per_label": {
+          "BATTERY#NEGATIVE": {
+            "precision": 0.49,
+            "recall": 0.56,
+            "f1": 0.5226666666666667,
+            "tp": 98,
+            "pred": 200,
+            "gold": 175
+          },
+          "BATTERY#NEUTRAL": {
+            "precision": 0.4897959183673469,
+            "recall": 0.4897959183673469,
+            "f1": 0.4897959183673469,
+            "tp": 24,
+            "pred": 49,
+            "gold": 49
+          },
+          "BATTERY#POSITIVE": {
+            "precision": 0.6772486772486772,
+            "recall": 0.7335243553008596,
+            "f1": 0.7042640990371389,
+            "tp": 256,
+            "pred": 378,
+            "gold": 349
+          },
+          "CAMERA#NEGATIVE": {
+            "precision": 0.5445544554455446,
+            "recall": 0.5851063829787234,
+            "f1": 0.5641025641025641,
+            "tp": 55,
+            "pred": 101,
+            "gold": 94
+          },
+          "CAMERA#NEUTRAL": {
+            "precision": 0.6129032258064516,
+            "recall": 0.5277777777777778,
+            "f1": 0.5671641791044777,
+            "tp": 19,
+            "pred": 31,
+            "gold": 36
+          },
+          "CAMERA#POSITIVE": {
+            "precision": 0.6521739130434783,
+            "recall": 0.7978723404255319,
+            "f1": 0.7177033492822966,
+            "tp": 150,
+            "pred": 230,
+            "gold": 188
+          },
+          "DESIGN#NEGATIVE": {
+            "precision": 0.2857142857142857,
+            "recall": 0.391304347826087,
+            "f1": 0.33027522935779813,
+            "tp": 18,
+            "pred": 63,
+            "gold": 46
+          },
+          "DESIGN#NEUTRAL": {
+            "precision": 0.2,
+            "recall": 0.25,
+            "f1": 0.22222222222222224,
+            "tp": 1,
+            "pred": 5,
+            "gold": 4
+          },
+          "DESIGN#POSITIVE": {
+            "precision": 0.7357512953367875,
+            "recall": 0.7717391304347826,
+            "f1": 0.753315649867374,
+            "tp": 142,
+            "pred": 193,
+            "gold": 184
+          },
+          "FEATURES#NEGATIVE": {
+            "precision": 0.4312267657992565,
+            "recall": 0.48945147679324896,
+            "f1": 0.458498023715415,
+            "tp": 116,
+            "pred": 269,
+            "gold": 237
+          },
+          "FEATURES#NEUTRAL": {
+            "precision": 0.1111111111111111,
+            "recall": 0.14285714285714285,
+            "f1": 0.125,
+            "tp": 2,
+            "pred": 18,
+            "gold": 14
+          },
+          "FEATURES#POSITIVE": {
+            "precision": 0.47368421052631576,
+            "recall": 0.6136363636363636,
+            "f1": 0.5346534653465346,
+            "tp": 81,
+            "pred": 171,
+            "gold": 132
+          },
+          "GENERAL#NEGATIVE": {
+            "precision": 0.3877551020408163,
+            "recall": 0.4789915966386555,
+            "f1": 0.4285714285714285,
+            "tp": 57,
+            "pred": 147,
+            "gold": 119
+          },
+          "GENERAL#NEUTRAL": {
+            "precision": 0.425,
+            "recall": 0.4857142857142857,
+            "f1": 0.45333333333333337,
+            "tp": 17,
+            "pred": 40,
+            "gold": 35
+          },
+          "GENERAL#POSITIVE": {
+            "precision": 0.5898123324396782,
+            "recall": 0.6790123456790124,
+            "f1": 0.6312769010043042,
+            "tp": 440,
+            "pred": 746,
+            "gold": 648
+          },
+          "PERFORMANCE#NEGATIVE": {
+            "precision": 0.391156462585034,
+            "recall": 0.44573643410852715,
+            "f1": 0.41666666666666663,
+            "tp": 115,
+            "pred": 294,
+            "gold": 258
+          },
+          "PERFORMANCE#NEUTRAL": {
+            "precision": 0.225,
+            "recall": 0.2647058823529412,
+            "f1": 0.24324324324324323,
+            "tp": 9,
+            "pred": 40,
+            "gold": 34
+          },
+          "PERFORMANCE#POSITIVE": {
+            "precision": 0.5838150289017341,
+            "recall": 0.6778523489932886,
+            "f1": 0.6273291925465839,
+            "tp": 303,
+            "pred": 519,
+            "gold": 447
+          },
+          "PRICE#NEGATIVE": {
+            "precision": 0.14285714285714285,
+            "recall": 0.21052631578947367,
+            "f1": 0.1702127659574468,
+            "tp": 4,
+            "pred": 28,
+            "gold": 19
+          },
+          "PRICE#NEUTRAL": {
+            "precision": 0.34,
+            "recall": 0.4594594594594595,
+            "f1": 0.39080459770114945,
+            "tp": 17,
+            "pred": 50,
+            "gold": 37
+          },
+          "PRICE#POSITIVE": {
+            "precision": 0.425531914893617,
+            "recall": 0.5063291139240507,
+            "f1": 0.46242774566473993,
+            "tp": 40,
+            "pred": 94,
+            "gold": 79
+          },
+          "SCREEN#NEGATIVE": {
+            "precision": 0.36619718309859156,
+            "recall": 0.4262295081967213,
+            "f1": 0.393939393939394,
+            "tp": 26,
+            "pred": 71,
+            "gold": 61
+          },
+          "SCREEN#NEUTRAL": {
+            "precision": 0.4444444444444444,
+            "recall": 0.5714285714285714,
+            "f1": 0.5,
+            "tp": 4,
+            "pred": 9,
+            "gold": 7
+          },
+          "SCREEN#POSITIVE": {
+            "precision": 0.5483870967741935,
+            "recall": 0.6710526315789473,
+            "f1": 0.6035502958579881,
+            "tp": 51,
+            "pred": 93,
+            "gold": 76
+          },
+          "SER&ACC#NEGATIVE": {
+            "precision": 0.2236842105263158,
+            "recall": 0.3333333333333333,
+            "f1": 0.2677165354330709,
+            "tp": 17,
+            "pred": 76,
+            "gold": 51
+          },
+          "SER&ACC#NEUTRAL": {
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5,
+            "tp": 2,
+            "pred": 4,
+            "gold": 4
+          },
+          "SER&ACC#POSITIVE": {
+            "precision": 0.5721153846153846,
+            "recall": 0.6574585635359116,
+            "f1": 0.6118251928020565,
+            "tp": 119,
+            "pred": 208,
+            "gold": 181
+          },
+          "STORAGE#NEGATIVE": {
+            "precision": 0.5,
+            "recall": 0.5,
+            "f1": 0.5,
+            "tp": 1,
+            "pred": 2,
+            "gold": 2
+          },
+          "STORAGE#NEUTRAL": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "pred": 3,
+            "gold": 4
+          },
+          "STORAGE#POSITIVE": {
+            "precision": 0.4166666666666667,
+            "recall": 0.4166666666666667,
+            "f1": 0.4166666666666667,
+            "tp": 5,
+            "pred": 12,
+            "gold": 12
+          }
+        }
+      },
+      "partial": {
+        "micro": {
+          "precision": 0.7273166023166023,
+          "recall": 0.84142936906756,
+          "f1": 0.7802226249029253,
+          "tp": 3014,
+          "pred": 4144,
+          "gold": 3582
+        },
+        "macro_f1": 0.6682203805154198,
+        "per_label": {
+          "BATTERY#NEGATIVE": {
+            "precision": 0.79,
+            "recall": 0.9028571428571428,
+            "f1": 0.8426666666666667,
+            "tp": 158,
+            "pred": 200,
+            "gold": 175
+          },
+          "BATTERY#NEUTRAL": {
+            "precision": 0.5918367346938775,
+            "recall": 0.5918367346938775,
+            "f1": 0.5918367346938775,
+            "tp": 29,
+            "pred": 49,
+            "gold": 49
+          },
+          "BATTERY#POSITIVE": {
+            "precision": 0.8253968253968254,
+            "recall": 0.8939828080229226,
+            "f1": 0.858321870701513,
+            "tp": 312,
+            "pred": 378,
+            "gold": 349
+          },
+          "CAMERA#NEGATIVE": {
+            "precision": 0.7722772277227723,
+            "recall": 0.8297872340425532,
+            "f1": 0.7999999999999999,
+            "tp": 78,
+            "pred": 101,
+            "gold": 94
+          },
+          "CAMERA#NEUTRAL": {
+            "precision": 0.7741935483870968,
+            "recall": 0.6666666666666666,
+            "f1": 0.7164179104477612,
+            "tp": 24,
+            "pred": 31,
+            "gold": 36
+          },
+          "CAMERA#POSITIVE": {
+            "precision": 0.782608695652174,
+            "recall": 0.9574468085106383,
+            "f1": 0.861244019138756,
+            "tp": 180,
+            "pred": 230,
+            "gold": 188
+          },
+          "DESIGN#NEGATIVE": {
+            "precision": 0.5714285714285714,
+            "recall": 0.782608695652174,
+            "f1": 0.6605504587155963,
+            "tp": 36,
+            "pred": 63,
+            "gold": 46
+          },
+          "DESIGN#NEUTRAL": {
+            "precision": 0.4,
+            "recall": 0.5,
+            "f1": 0.4444444444444445,
+            "tp": 2,
+            "pred": 5,
+            "gold": 4
+          },
+          "DESIGN#POSITIVE": {
+            "precision": 0.8341968911917098,
+            "recall": 0.875,
+            "f1": 0.8541114058355438,
+            "tp": 161,
+            "pred": 193,
+            "gold": 184
+          },
+          "FEATURES#NEGATIVE": {
+            "precision": 0.7211895910780669,
+            "recall": 0.8185654008438819,
+            "f1": 0.766798418972332,
+            "tp": 194,
+            "pred": 269,
+            "gold": 237
+          },
+          "FEATURES#NEUTRAL": {
+            "precision": 0.2222222222222222,
+            "recall": 0.2857142857142857,
+            "f1": 0.25,
+            "tp": 4,
+            "pred": 18,
+            "gold": 14
+          },
+          "FEATURES#POSITIVE": {
+            "precision": 0.631578947368421,
+            "recall": 0.8181818181818182,
+            "f1": 0.712871287128713,
+            "tp": 108,
+            "pred": 171,
+            "gold": 132
+          },
+          "GENERAL#NEGATIVE": {
+            "precision": 0.5850340136054422,
+            "recall": 0.7226890756302521,
+            "f1": 0.6466165413533835,
+            "tp": 86,
+            "pred": 147,
+            "gold": 119
+          },
+          "GENERAL#NEUTRAL": {
+            "precision": 0.575,
+            "recall": 0.6571428571428571,
+            "f1": 0.6133333333333333,
+            "tp": 23,
+            "pred": 40,
+            "gold": 35
+          },
+          "GENERAL#POSITIVE": {
+            "precision": 0.774798927613941,
+            "recall": 0.8919753086419753,
+            "f1": 0.8292682926829268,
+            "tp": 578,
+            "pred": 746,
+            "gold": 648
+          },
+          "PERFORMANCE#NEGATIVE": {
+            "precision": 0.7006802721088435,
+            "recall": 0.7984496124031008,
+            "f1": 0.746376811594203,
+            "tp": 206,
+            "pred": 294,
+            "gold": 258
+          },
+          "PERFORMANCE#NEUTRAL": {
+            "precision": 0.325,
+            "recall": 0.38235294117647056,
+            "f1": 0.35135135135135137,
+            "tp": 13,
+            "pred": 40,
+            "gold": 34
+          },
+          "PERFORMANCE#POSITIVE": {
+            "precision": 0.766859344894027,
+            "recall": 0.8903803131991052,
+            "f1": 0.8240165631469979,
+            "tp": 398,
+            "pred": 519,
+            "gold": 447
+          },
+          "PRICE#NEGATIVE": {
+            "precision": 0.32142857142857145,
+            "recall": 0.47368421052631576,
+            "f1": 0.3829787234042553,
+            "tp": 9,
+            "pred": 28,
+            "gold": 19
+          },
+          "PRICE#NEUTRAL": {
+            "precision": 0.54,
+            "recall": 0.7297297297297297,
+            "f1": 0.6206896551724138,
+            "tp": 27,
+            "pred": 50,
+            "gold": 37
+          },
+          "PRICE#POSITIVE": {
+            "precision": 0.6276595744680851,
+            "recall": 0.7468354430379747,
+            "f1": 0.6820809248554913,
+            "tp": 59,
+            "pred": 94,
+            "gold": 79
+          },
+          "SCREEN#NEGATIVE": {
+            "precision": 0.704225352112676,
+            "recall": 0.819672131147541,
+            "f1": 0.7575757575757576,
+            "tp": 50,
+            "pred": 71,
+            "gold": 61
+          },
+          "SCREEN#NEUTRAL": {
+            "precision": 0.4444444444444444,
+            "recall": 0.5714285714285714,
+            "f1": 0.5,
+            "tp": 4,
+            "pred": 9,
+            "gold": 7
+          },
+          "SCREEN#POSITIVE": {
+            "precision": 0.7096774193548387,
+            "recall": 0.868421052631579,
+            "f1": 0.7810650887573964,
+            "tp": 66,
+            "pred": 93,
+            "gold": 76
+          },
+          "SER&ACC#NEGATIVE": {
+            "precision": 0.4605263157894737,
+            "recall": 0.6862745098039216,
+            "f1": 0.5511811023622046,
+            "tp": 35,
+            "pred": 76,
+            "gold": 51
+          },
+          "SER&ACC#NEUTRAL": {
+            "precision": 0.75,
+            "recall": 0.75,
+            "f1": 0.75,
+            "tp": 3,
+            "pred": 4,
+            "gold": 4
+          },
+          "SER&ACC#POSITIVE": {
+            "precision": 0.7644230769230769,
+            "recall": 0.8784530386740331,
+            "f1": 0.8174807197943444,
+            "tp": 159,
+            "pred": 208,
+            "gold": 181
+          },
+          "STORAGE#NEGATIVE": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "tp": 2,
+            "pred": 2,
+            "gold": 2
+          },
+          "STORAGE#NEUTRAL": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "tp": 0,
+            "pred": 3,
+            "gold": 4
+          },
+          "STORAGE#POSITIVE": {
+            "precision": 0.8333333333333334,
+            "recall": 0.8333333333333334,
+            "f1": 0.8333333333333334,
+            "tp": 10,
+            "pred": 12,
+            "gold": 12
+          }
+        }
+      }
+    },
+    "seconds": 27.5
+  }
+}
