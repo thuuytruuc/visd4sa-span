@@ -19,6 +19,7 @@ from src.features.tfidf import span_inputs
 from src.utils import ROOT
 
 CHECKPOINTS = ROOT / "checkpoints"
+CONFIGS = ROOT / "configs"
 System = Literal["ml", "dl"]
 
 
@@ -49,6 +50,15 @@ class DLModels:
     classifier: Any  # src.models.phobert_seq.PolarityClassifier
 
 
+def inference_settings(config_name: str, device: str) -> dict:
+    """max_length, batch size and fp16 as the stage's config trained with them (fp16 only on the GPU)."""
+    import yaml
+
+    config = yaml.safe_load((CONFIGS / config_name).read_text(encoding="utf-8"))
+    return {"device": device, "max_length": config["max_length"], "batch_size": config["batch_size"],
+            "fp16": bool(config["fp16"]) and device == "cuda"}
+
+
 def read_dl(seed: int = 42, device: str | None = None) -> DLModels:
     """Read both PhoBERT checkpoints of one seed from disk (uncached). Spec E7 pairs stage-1 seed i with stage-2 seed i."""
     from src.models.phobert_seq import PolarityClassifier
@@ -56,9 +66,10 @@ def read_dl(seed: int = 42, device: str | None = None) -> DLModels:
     from src.utils import get_device
 
     device = device or get_device()
-    settings = {"device": device, "fp16": device == "cuda"}
-    return DLModels(PhoBERTTagger.load(CHECKPOINTS / f"phobert_token_seed{seed}", **settings),
-                    PolarityClassifier.load(CHECKPOINTS / f"phobert_seq_seed{seed}", **settings))
+    return DLModels(
+        PhoBERTTagger.load(CHECKPOINTS / f"phobert_token_seed{seed}", **inference_settings("phobert_token.yaml", device)),
+        PolarityClassifier.load(CHECKPOINTS / f"phobert_seq_seed{seed}", **inference_settings("phobert_seq.yaml", device)),
+    )
 
 
 load_dl = lru_cache(maxsize=None)(read_dl)  # process-wide cache, like load_ml

@@ -233,7 +233,8 @@ def stage2_env(stage2, base_model, project, monkeypatch):
 
 
 def _args(**overrides) -> argparse.Namespace:
-    values = {"seed": 42, "limit": None, "epochs": None, "batch_size": None, "accumulation": None, "name": None, "require_cuda": False}
+    values = {"seed": 42, "limit": None, "epochs": None, "batch_size": None, "accumulation": None, "name": None,
+              "require_cuda": False, "allow_dirty": False}
     return argparse.Namespace(**{**values, **overrides})
 
 
@@ -241,16 +242,36 @@ def test_real_run_writes_a_finished_pair_with_the_starting_commit(stage2, stage2
     commits = iter(["start"])  # a second call would raise: the commit must be read exactly once, up front
     monkeypatch.setattr(stage2, "git_commit", lambda: next(commits))
     stage2.run_phobert(stage2_env.config, _args())
-    assert (stage2_env.checkpoints / "phobert_seq_seed42" / "model.safetensors").exists()
+    checkpoint = stage2_env.checkpoints / "phobert_seq_seed42"
+    assert (checkpoint / "model.safetensors").exists()
     assert not (stage2_env.checkpoints / "phobert_seq_seed42.in_progress").exists()
     record = json.loads((stage2_env.results / "e2_phobert_dev_42.json").read_text(encoding="utf-8"))
     assert record["commit"] == "start" and record["metrics"]["train_spans"] == 4
+    assert record["metrics"]["checkpoint_sha256"] == utils.dir_sha256(checkpoint)
 
 
 def test_debug_runs_never_use_the_real_names(stage2, stage2_env):
     stage2.run_phobert(stage2_env.config, _args(epochs=1))
     assert (stage2_env.checkpoints / "phobert_seq_seed42_debug").is_dir()
     assert not (stage2_env.checkpoints / "phobert_seq_seed42").exists()
+
+
+def test_named_runs_keep_the_seed_and_the_debug_suffix(stage2, stage2_env):
+    for seed in (42, 1234):
+        stage2.run_phobert(stage2_env.config, _args(seed=seed, name="e2_try"))
+    stage2.run_phobert(stage2_env.config, _args(name="e2_try", limit=2))
+    assert {p.name for p in stage2_env.checkpoints.iterdir()} == {"e2_try_seed42", "e2_try_seed1234", "e2_try_seed42_debug"}
+    assert {p.name for p in stage2_env.results.glob("e2_try_*.json")} == {
+        "e2_try_42.json", "e2_try_1234.json", "e2_try_42_debug.json"}  # *_debug.json is gitignored
+
+
+def test_explicit_dirty_run_archives_the_source(stage2, stage2_env, monkeypatch):
+    monkeypatch.setattr(stage2, "git_commit", lambda: "abc-dirty")
+    (stage2_env.root / "requirements.txt").write_text("example==1.0\n", encoding="utf-8")
+    stage2.run_phobert(stage2_env.config, _args(allow_dirty=True))
+    record = json.loads((stage2_env.results / "e2_phobert_dev_42.json").read_text(encoding="utf-8"))
+    snapshot = stage2_env.root / "logs" / "source_snapshots" / record["config"]["source_sha256"]
+    assert record["commit"] == "abc-dirty" and (snapshot / "manifest.json").exists()
 
 
 def test_real_run_refuses_a_dirty_tree_and_the_wrong_batch(stage2, stage2_env, monkeypatch):
@@ -305,6 +326,8 @@ def test_summarize_refuses_seeds_that_differ(stage2, stage2_env):
     ["--model", "phobert", "--allow-mixed-commits"],
     ["--model", "phobert", "--summarize", "--epochs", "3"],
     ["--model", "phobert", "--summarize", "--require-cuda"],
+    ["--model", "phobert", "--summarize", "--allow-dirty"],
+    ["--model", "lr", "--allow-dirty"],
 ])
 def test_stage2_flags_that_would_be_ignored_are_rejected(stage2, monkeypatch, argv):
     monkeypatch.setattr(sys, "argv", ["05_train_stage2.py", "--config", "unused.yaml", *argv])
@@ -314,13 +337,34 @@ def test_stage2_flags_that_would_be_ignored_are_rejected(stage2, monkeypatch, ar
     assert err.value.code == 2
 
 
+SEEDS = (42, 1234, 2026)
+
+
+def _write_training_record(project, stage: str, seed: int, sha256: str | None, dev_score: float = 0.5) -> None:
+    """What 04/05 save for a trained seed: its checkpoint hash (None for runs from before it was recorded)."""
+    name, dev = {"stage1": ("e1_phobert_dev", {"infer": {"exact": {"micro": {"f1": dev_score}}}}),
+                 "stage2": ("e2_phobert_dev", {"macro_f1": dev_score})}[stage]
+    metrics = {"dev": dev, **({"checkpoint_sha256": sha256} if sha256 else {})}
+    record = {"commit": "trained", "config": {"seed": seed, "device": "cpu", "fp16_used": False}, "metrics": metrics}
+    (project.results / f"{name}_{seed}.json").write_text(json.dumps(record), encoding="utf-8")
+
+
 @pytest.fixture
 def eval_env(evaluation, project, tokenizer, monkeypatch):
     for name, value in (("PROCESSED", project.processed), ("RESULTS_DIR", project.results), ("CHECKPOINTS", project.checkpoints),
                         ("TABLES", project.tables), ("FIGURES", project.figures), ("ROOT", project.root)):
         monkeypatch.setattr(evaluation, name, value)
     monkeypatch.setattr(utils, "git_commit", lambda: "abc")
-    monkeypatch.setattr(evaluation, "read_dl", lambda seed: DLModels(_tiny_tagger(tokenizer), _tiny_classifier(tokenizer)))
+    (project.processed / "test.jsonl").write_text((project.processed / "dev.jsonl").read_text(encoding="utf-8"), encoding="utf-8")
+    for seed in SEEDS:  # trained checkpoints, with the records their training runs wrote
+        for stage, wrapper in (("stage1", _tiny_tagger(tokenizer)), ("stage2", _tiny_classifier(tokenizer))):
+            path = project.checkpoints / evaluation.TRAINED[stage][0].format(seed)
+            wrapper.model.save_pretrained(path)
+            tokenizer.save_pretrained(path)
+            _write_training_record(project, stage, seed, utils.dir_sha256(path))
+    monkeypatch.setattr(evaluation, "read_dl", lambda seed: DLModels(
+        PhoBERTTagger.load(project.checkpoints / f"phobert_token_seed{seed}", batch_size=2),
+        PolarityClassifier.load(project.checkpoints / f"phobert_seq_seed{seed}", batch_size=2)))
     return project
 
 
@@ -332,11 +376,57 @@ def _evaluate(evaluation, monkeypatch, *argv) -> None:
 def test_dl_evaluation_writes_per_seed_results_and_no_tables(evaluation, eval_env, monkeypatch):
     _evaluate(evaluation, monkeypatch, "--seed", "42")
     record = json.loads((eval_env.results / "eval_dl_dev_42.json").read_text(encoding="utf-8"))
-    assert record["config"]["seed"] == 42 and "seconds" not in record["config"]
+    config = record["config"]
+    assert config["seed"] == 42 and "seconds" not in config
+    assert (config["device"], config["fp16"], config["gpu"]) == ("cpu", False, None)
+    assert config["max_length"] == {"stage1": 256, "stage2": 256}
+    assert config["checkpoint"]["stage2"]["sha256"] == utils.dir_sha256(eval_env.checkpoints / "phobert_seq_seed42")
+    assert config["checkpoint"]["stage1"]["verified_by"] == "sha256"
     assert {"triple_oracle", "triple_pipeline", "stage1"} <= set(record["metrics"])
     assert (eval_env.checkpoints / "predictions" / "dl_dev_42.jsonl").exists()
     assert (eval_env.figures / "dev_dl_seed42_confusion_aspect.pdf").exists()
     assert not eval_env.tables.exists()
+
+
+def _nothing_written(env, seed: int = 42) -> bool:
+    return not any(env.results.glob(f"eval_dl_*_{seed}.json")) and not (env.checkpoints / "predictions").exists()
+
+
+def test_dl_evaluation_refuses_a_checkpoint_that_is_not_the_trained_one(evaluation, eval_env, monkeypatch):
+    _write_training_record(eval_env, "stage2", 42, "0" * 64)  # e.g. seed 42 was retrained, or the copy is stale
+    with pytest.raises(SystemExit, match="phobert_seq_seed42 is not the checkpoint"):
+        _evaluate(evaluation, monkeypatch, "--seed", "42")
+    assert _nothing_written(eval_env)
+
+
+def test_dl_evaluation_needs_the_training_record(evaluation, eval_env, monkeypatch):
+    (eval_env.results / "e1_phobert_dev_42.json").unlink()
+    with pytest.raises(SystemExit, match="train seed 42 first"):
+        _evaluate(evaluation, monkeypatch, "--seed", "42")
+
+
+def test_a_run_without_a_hash_must_reproduce_its_dev_score(evaluation, eval_env, monkeypatch):
+    _evaluate(evaluation, monkeypatch, "--seed", "42")
+    metrics = json.loads((eval_env.results / "eval_dl_dev_42.json").read_text(encoding="utf-8"))["metrics"]
+    (eval_env.results / "eval_dl_dev_42.json").unlink()
+    _write_training_record(eval_env, "stage1", 42, None, dev_score=0.123)  # not what this checkpoint scores
+    _write_training_record(eval_env, "stage2", 42, None, dev_score=metrics["stage2_oracle"]["macro_f1"])
+    with pytest.raises(SystemExit, match="does not reproduce its training dev score"):
+        _evaluate(evaluation, monkeypatch, "--seed", "42")
+    assert not (eval_env.results / "eval_dl_dev_42.json").exists()
+
+    _write_training_record(eval_env, "stage1", 42, None, dev_score=metrics["stage1"]["exact"]["micro"]["f1"])
+    _evaluate(evaluation, monkeypatch, "--seed", "42")
+    record = json.loads((eval_env.results / "eval_dl_dev_42.json").read_text(encoding="utf-8"))
+    assert record["config"]["checkpoint"]["stage1"]["verified_by"] == "dev score"
+
+
+def test_test_split_without_a_hash_needs_the_dev_evaluation_first(evaluation, eval_env, monkeypatch):
+    for stage in ("stage1", "stage2"):
+        _write_training_record(eval_env, stage, 42, None)
+    with pytest.raises(SystemExit, match="evaluate seed 42 on dev first"):
+        _evaluate(evaluation, monkeypatch, "--seed", "42", "--split", "test", "--confirm-test")
+    assert _nothing_written(eval_env)
 
 
 def test_dl_summary_writes_the_e7_table(evaluation, eval_env, monkeypatch):
@@ -350,6 +440,36 @@ def test_dl_summary_writes_the_e7_table(evaluation, eval_env, monkeypatch):
 def test_dl_summary_needs_every_seed(evaluation, eval_env, monkeypatch):
     with pytest.raises(SystemExit, match="evaluate seed 42 first"):
         _evaluate(evaluation, monkeypatch, "--summarize")
+
+
+def test_dl_summary_refuses_seeds_evaluated_with_and_without_fp16(evaluation, eval_env, monkeypatch):
+    for seed in SEEDS:
+        _evaluate(evaluation, monkeypatch, "--seed", str(seed))
+    path = eval_env.results / "eval_dl_dev_1234.json"
+    record = json.loads(path.read_text(encoding="utf-8"))
+    record["config"].update(device="cuda", fp16=True, gpu="RTX 5060 Ti")
+    path.write_text(json.dumps(record), encoding="utf-8")
+    with pytest.raises(SystemExit, match="fp16 differs"):
+        _evaluate(evaluation, monkeypatch, "--summarize")
+
+
+def test_dl_summary_needs_the_same_seeds_in_both_configs(evaluation, eval_env, tmp_path, monkeypatch):
+    token_config = tmp_path / "phobert_token.yaml"
+    token_config.write_text("seeds: [42, 1234, 7]\n", encoding="utf-8")
+    monkeypatch.setattr(evaluation, "TOKEN_CONFIG", token_config)
+    with pytest.raises(SystemExit, match="need the same seeds|needs the same seeds"):
+        _evaluate(evaluation, monkeypatch, "--summarize")
+
+
+def test_read_dl_uses_the_configs_inference_settings():
+    import yaml
+
+    from src.pipeline.predict import inference_settings
+
+    config = yaml.safe_load((ROOT / "configs" / "phobert_seq.yaml").read_text(encoding="utf-8"))
+    settings = inference_settings("phobert_seq.yaml", "cpu")
+    assert settings == {"device": "cpu", "max_length": config["max_length"], "batch_size": config["batch_size"], "fp16": False}
+    assert inference_settings("phobert_seq.yaml", "cuda")["fp16"] == bool(config["fp16"])
 
 
 @pytest.mark.parametrize("argv", [

@@ -12,7 +12,6 @@ reports/results/e1_phobert_dev_<seed>.json. `--summarize` then writes the E1 mea
 """
 import argparse
 import gc
-import hashlib
 import json
 import shutil
 import statistics
@@ -32,7 +31,8 @@ from src.data.validate import ASPECTS, load_jsonl  # noqa: E402
 from src.eval.span_metrics import seqeval_scores, stage1_scores, token_accuracy  # noqa: E402
 from src.eval.tables import PAPER, percent, write_table  # noqa: E402
 from src.utils import (  # noqa: E402
-    RESULTS_DIR, ROOT, atomic_write, check_real_run, git_commit, grid_edges, save_run, seed_run_problems,
+    RESULTS_DIR, ROOT, atomic_write, check_real_run, dir_sha256, git_commit, grid_edges, save_run, seed_run_problems,
+    snapshot_source,
 )
 
 PROCESSED = ROOT / "data" / "processed"
@@ -130,36 +130,21 @@ def run_phobert(config: dict, args) -> None:
     config = {**config, **{k: v for k, v in overrides.items() if v is not None}}
     debug = args.limit is not None or args.epochs is not None  # never overwrites a real seed's checkpoint or results
     suffix = "_debug" if debug else ""
-    name = args.name or f"e1_phobert_dev_{args.seed}{suffix}"
-    out_dir = CHECKPOINTS / (args.name or f"phobert_token_seed{args.seed}{suffix}")
+    # --name keeps the seed and the debug suffix, so a loop over seeds never overwrites one checkpoint
+    name = f"{args.name or 'e1_phobert_dev'}_{args.seed}{suffix}"
+    out_dir = CHECKPOINTS / f"{args.name or 'phobert_token'}_seed{args.seed}{suffix}"
     working = out_dir.with_name(f"{out_dir.name}.in_progress")  # out_dir only ever holds a finished run
     commit = git_commit()  # read now: HEAD can move during a long run
     effective_batch = config["batch_size"] * config["gradient_accumulation_steps"]
     if not debug:
-        check_real_run(commit, effective_batch, getattr(args, "allow_dirty", False))
-
-    if getattr(args, "allow_dirty", False):
-        # Keep the actual source without making a commit on the user's behalf.
-        files = sorted([*ROOT.glob("src/**/*.py"), *ROOT.glob("scripts/*.py"), *ROOT.glob("tests/**/*.py"),
-                        *ROOT.glob("configs/**/*.yaml"), ROOT / "requirements.txt"])
-        manifest = {str(p.relative_to(ROOT)).replace("\\", "/"): hashlib.sha256(p.read_bytes()).hexdigest()
-                    for p in files}
-        digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
-        snapshot = ROOT / "logs" / "source_snapshots" / digest
-        for p in files:
-            target = snapshot / p.relative_to(ROOT)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            if not target.exists():
-                shutil.copy2(p, target)
-            if hashlib.sha256(target.read_bytes()).hexdigest() != manifest[str(p.relative_to(ROOT)).replace("\\", "/")]:
-                raise RuntimeError(f"source snapshot differs: {target}")
-        (snapshot / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-        config["source_sha256"] = digest
+        check_real_run(commit, effective_batch, args.allow_dirty)
+    if args.allow_dirty:  # keep the actual source without making a commit on the user's behalf
+        config["source_sha256"] = snapshot_source(ROOT)
 
     set_seed(args.seed)
     device = get_device()
-    if getattr(args, "require_cuda", False) and device != "cuda":
-        raise RuntimeError("CUDA required for this experiment; CPU fallback is forbidden")
+    if args.require_cuda and device != "cuda":
+        sys.exit("CUDA required for this run; CPU fallback is forbidden")
     fp16 = bool(config["fp16"]) and device == "cuda"  # spec §5.5: fp16 on the GPU; the laptop CPU stays fp32
     tagger_args = {"device": device, "max_length": config["max_length"], "batch_size": config["batch_size"], "fp16": fp16}
     tokenizer = AutoTokenizer.from_pretrained(config["model_name"])
@@ -190,13 +175,15 @@ def run_phobert(config: dict, args) -> None:
     if device == "cuda":
         torch.cuda.empty_cache()
     replace_dir(working, out_dir)  # with save_run below: a crash before here keeps the previous checkpoint and results
+    checkpoint_sha256 = dir_sha256(out_dir)  # 06_evaluate checks that it evaluates this very checkpoint
     dev_truncated = sum(encode_cached(tokenizer, tuple(r["infer"]["word_text"]), config["max_length"]).truncated for r in dev)
     path = save_run(
         name,
         {**config, "model": "phobert", "seed": args.seed, "limit": args.limit, "device": device, "gpu": gpu,
          "fp16_used": fp16, "selection": "dev exact micro-F1 per epoch, inference-mode tokens",
          "checkpoint": str(out_dir.relative_to(ROOT))},
-        {**result, "dev_truncated": dev_truncated, "dev_comments": len(dev), "seconds": round(seconds),
+        {**result, "checkpoint_sha256": checkpoint_sha256, "dev_truncated": dev_truncated, "dev_comments": len(dev),
+         "seconds": round(seconds),
          "selected_on_grid_edge": grid_edges({"epoch": result["best_epoch"]}, {"epoch": list(range(1, config["epochs"] + 1))}),
          "peak_vram_gib": round(peak_gib, 2) if peak_gib is not None else None, "dev": scores},
         commit,
@@ -276,7 +263,8 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--limit", type=int, default=None, help="use only the first N training comments (debug runs)")
     parser.add_argument("--jobs", type=int, default=5, help="CRF grid configs trained in parallel")
-    parser.add_argument("--name", default=None, help="results file name (default e1_<model>_dev)")
+    parser.add_argument("--name", default=None, help="results file name (default e1_<model>_dev); PhoBERT writes <name>_<seed> and "
+                             "checkpoints/<name>_seed<seed>, plus _debug for a debug run")
     parser.add_argument("--epochs", type=int, default=None, help="PhoBERT: override the config; saved as a debug run")
     parser.add_argument("--batch-size", type=int, default=None, help="PhoBERT: override the config (8 on OOM)")
     parser.add_argument("--accumulation", type=int, default=None, help="PhoBERT: override the config (2 on OOM)")
@@ -290,7 +278,8 @@ def main() -> None:
     phobert_only = [args.summarize, args.allow_mixed_commits, args.allow_dirty, args.require_cuda,
                     *(v is not None for v in (args.epochs, args.batch_size, args.accumulation))]
     if args.model == "crf" and any(phobert_only):
-        parser.error("--summarize, --allow-mixed-commits, --epochs, --batch-size and --accumulation need --model phobert")
+        parser.error("--summarize, --allow-mixed-commits, --allow-dirty, --require-cuda, --epochs, --batch-size and "
+                     "--accumulation need --model phobert")
     if args.allow_mixed_commits and not args.summarize:
         parser.error("--allow-mixed-commits only applies with --summarize")
     training_flags = {"--limit": args.limit, "--name": args.name, "--epochs": args.epochs, "--batch-size": args.batch_size,

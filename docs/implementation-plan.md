@@ -370,6 +370,17 @@ python scripts/06_evaluate.py --system dl --summarize
 ```
 Stage-2 results are in `reports/tables/dev_e2_stage2.*` and E7 in `reports/tables/dev_dl_e7_triple.*`.
 
+**Provenance checks (added after the GPU run, PR #7 review).**
+- Training runs now record `checkpoint_sha256`, a hash of the saved checkpoint directory.
+- Before predicting, `06_evaluate.py --system dl` checks each checkpoint against that hash and stops on a mismatch. E1 and E2 ran before hashes were recorded, so for those runs the dev evaluation instead has to reproduce the training dev score (E1 exact micro F1, E2 macro F1), or it stops before writing anything.
+- Each evaluation records its device, fp16 setting, GPU, `max_length` and checkpoint hashes. `--summarize` refuses seeds that were evaluated differently.
+- A test-split evaluation of an unhashed checkpoint needs the dev evaluation of the same hash first.
+- `read_dl` takes `max_length`, batch size and fp16 from the two configs.
+- `--name` now writes `<name>_<seed>` and `checkpoints/<name>_seed<seed>`, plus `_debug` for a debug run.
+- Stage 2 also accepts `--allow-dirty`.
+- `pytest.ini` limits collection to `tests/`.
+- CSV tables print percentages like the `.tex` tables; raw values stay in `reports/results/`.
+
 ## Phase 8: Ablations and demo v2 (Wed 11/11)
 - **E5(a):** turn off the glued-word split in both training and inference, retrain the CRF and record dev exact F1.
 - **E5(b):** CRF on segmented words instead of syllables (word label = first syllable's label; decode back to syllables).

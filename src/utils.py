@@ -1,5 +1,6 @@
 """Shared helpers: device selection, seeding, run logging (spec §8) and atomic file writes."""
 import contextlib
+import hashlib
 import json
 import os
 import random
@@ -58,9 +59,49 @@ def git_commit() -> str:
 def check_real_run(commit: str, effective_batch: int, allow_dirty: bool = False) -> None:
     """Stop a real (non-debug) PhoBERT run before training if its results could not be traced or compared."""
     if commit.endswith("-dirty") and not allow_dirty:
-        sys.exit("uncommitted code or config changes: commit them first, or results can't be traced to the code (--limit or --epochs for a debug run)")
+        sys.exit("uncommitted code or config changes: commit them first, or pass --allow-dirty to archive the source "
+                 "with the run, or results can't be traced to the code (--limit or --epochs for a debug run)")
     if effective_batch != EFFECTIVE_BATCH:
         sys.exit(f"effective batch is {effective_batch}, but spec §5.5 needs {EFFECTIVE_BATCH}: use batch 16, or --batch-size 8 --accumulation 2")
+
+
+def _file_sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def dir_sha256(path: str | Path) -> str:
+    """One sha256 over every file in a directory, names and contents: a checkpoint's identity."""
+    path = Path(path)
+    h = hashlib.sha256()
+    for p in sorted(q for q in path.rglob("*") if q.is_file()):
+        h.update(f"{p.relative_to(path).as_posix()}\0{_file_sha256(p)}\n".encode())
+    return h.hexdigest()
+
+
+def snapshot_source(root: Path = ROOT) -> str:
+    """Copy the code, tests, configs and requirements to logs/source_snapshots/<sha256>/ and return the sha256.
+
+    For a real run from a dirty tree (--allow-dirty): the results can be traced to the exact source without a commit.
+    logs/ is not committed and pytest only collects tests/ (pytest.ini), so the copied tests never run.
+    """
+    files = sorted([*root.glob("src/**/*.py"), *root.glob("scripts/*.py"), *root.glob("tests/**/*.py"),
+                    *root.glob("configs/**/*.yaml"), root / "requirements.txt"])
+    manifest = {p.relative_to(root).as_posix(): _file_sha256(p) for p in files}
+    digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
+    snapshot = root / "logs" / "source_snapshots" / digest
+    for p in files:
+        target = snapshot / p.relative_to(root)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not target.exists():
+            shutil.copy2(p, target)
+        if _file_sha256(target) != manifest[p.relative_to(root).as_posix()]:
+            raise RuntimeError(f"source snapshot differs: {target}")
+    (snapshot / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return digest
 
 
 def grid_edges(selected: dict, grid: dict) -> list[str]:
@@ -97,7 +138,8 @@ def save_run(name: str, config: dict, metrics: dict, commit: str | None = None) 
 
 def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False, require_gpu: bool = True) -> list[str]:
     """Why saved seed runs (save_run records) cannot share one mean ± std (spec §6); empty when they can.
-    Evaluation runs pass `require_gpu=False`: predictions from a saved model don't depend on the device."""
+    Evaluation runs pass `require_gpu=False`: they may run on any device, but they record it (device, fp16), and
+    fp16 changes predictions slightly, so seeds evaluated on different devices are caught by the config check."""
     problems = []
     if len(runs) < 2:
         problems.append(f"a std needs at least 2 seeds, got {len(runs)}")
