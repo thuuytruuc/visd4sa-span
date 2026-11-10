@@ -1,14 +1,31 @@
 {
   "name": "eval_dl_dev_1234",
-  "time": "2026-11-10T04:16:37+00:00",
-  "commit": "abc100e365eec9ca59b369c1d835eb2729318e87",
+  "time": "2026-11-10T15:30:48+00:00",
+  "commit": "abd45992f526995b1de9ebd16c151ebb413b1cdd",
   "config": {
     "system": "dl",
     "split": "dev",
     "seed": 1234,
+    "device": "cuda",
+    "fp16": true,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "max_length": {
+      "stage1": 256,
+      "stage2": 256
+    },
     "checkpoint": {
-      "stage1": "checkpoints/phobert_token_seed1234",
-      "stage2": "checkpoints/phobert_seq_seed1234"
+      "stage1": {
+        "path": "checkpoints/phobert_token_seed1234",
+        "sha256": "4ae451cd47b2467f49f5165709dea0ef590b936354dee5314ee9c7e7d5381498",
+        "trained_commit": "a9ff458254a42209a9eaecc51aacbb21f9f36a82-dirty",
+        "verified_by": "dev score"
+      },
+      "stage2": {
+        "path": "checkpoints/phobert_seq_seed1234",
+        "sha256": "92f7c1b3989659eb79be247249f56af83d1bb9b15042fcebcbdf6619eaaf2c4e",
+        "trained_commit": "abc100e365eec9ca59b369c1d835eb2729318e87",
+        "verified_by": "dev score"
+      }
     }
   },
   "metrics": {
@@ -1435,6 +1452,6 @@
         }
       }
     },
-    "seconds": 23.4
+    "seconds": 27.0
   }
 }
