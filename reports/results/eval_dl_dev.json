@@ -1,0 +1,56 @@
+{
+  "name": "eval_dl_dev",
+  "time": "2026-11-10T04:17:23+00:00",
+  "commit": "abc100e365eec9ca59b369c1d835eb2729318e87",
+  "config": {
+    "system": "dl",
+    "split": "dev",
+    "seeds": [
+      42,
+      1234,
+      2026
+    ],
+    "commits": [
+      "abc100e365eec9ca59b369c1d835eb2729318e87"
+    ]
+  },
+  "metrics": {
+    "table": [
+      {
+        "setting": "Oracle, exact",
+        "micro P": "94.98 ± 0.26",
+        "micro R": "94.98 ± 0.26",
+        "micro F1": "94.98 ± 0.26",
+        "macro F1": "87.64 ± 0.21"
+      },
+      {
+        "setting": "Oracle, partial",
+        "micro P": "94.98 ± 0.26",
+        "micro R": "94.98 ± 0.26",
+        "micro F1": "94.98 ± 0.26",
+        "macro F1": "87.64 ± 0.21"
+      },
+      {
+        "setting": "Pipeline, exact",
+        "micro P": "53.12 ± 0.51",
+        "micro R": "61.58 ± 0.60",
+        "micro F1": "57.04 ± 0.55",
+        "macro F1": "46.14 ± 0.68"
+      },
+      {
+        "setting": "Pipeline, partial",
+        "micro P": "72.58 ± 0.52",
+        "micro R": "84.12 ± 0.50",
+        "micro F1": "77.92 ± 0.51",
+        "macro F1": "65.56 ± 1.44"
+      },
+      {
+        "setting": "Paper, exact (test)",
+        "micro P": "61.78",
+        "micro R": "62.99",
+        "micro F1": "62.38",
+        "macro F1": "45.70"
+      }
+    ]
+  }
+}

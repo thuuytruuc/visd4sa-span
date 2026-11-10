@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+setting & micro P & micro R & micro F1 & macro F1 \\
+\midrule
+Oracle, exact & 94.98 ± 0.26 & 94.98 ± 0.26 & 94.98 ± 0.26 & 87.64 ± 0.21 \\
+Oracle, partial & 94.98 ± 0.26 & 94.98 ± 0.26 & 94.98 ± 0.26 & 87.64 ± 0.21 \\
+Pipeline, exact & 53.12 ± 0.51 & 61.58 ± 0.60 & 57.04 ± 0.55 & 46.14 ± 0.68 \\
+Pipeline, partial & 72.58 ± 0.52 & 84.12 ± 0.50 & 77.92 ± 0.51 & 65.56 ± 1.44 \\
+Paper, exact (test) & 61.78 & 62.99 & 62.38 & 45.70 \\
+\bottomrule
+\end{tabular}
+\caption{End-to-end triple F1, oracle vs pipeline, dev, SYS-DL (3 seeds)}
+\label{tab:dev_dl_e7_triple}
+\end{table}
