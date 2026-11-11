@@ -389,6 +389,23 @@ Stage-2 results are in `reports/tables/dev_e2_stage2.*` and E7 in `reports/table
 
 **Done when:** the ablation table is done and the demo shows both systems.
 
+### Status (10/11)
+**E5 is done on the Mac.** `scripts/08_ablation_e5.py` trains one CRF per variant, all at E1's selected c1 = 0.1 and c2 = 0.5, so the only difference is the preprocessing step. Each variant changes training and inference alike and is scored like E1 (dev, inference mode). The full variant must reproduce E1's dev score, or the script writes nothing; it reproduced it exactly.
+
+| Variant | Exact micro F1 | Change | Dev gold boundaries inside a unit |
+|---|---|---|---|
+| Full: NFC, glued-word split, syllables | 59.06 | | 20 of 7,164 |
+| E5(a) without the glued-word split | 58.17 | −0.89 | 106 |
+| E5(b) words (P4) instead of syllables | 58.47 | −0.59 | 40 |
+| E5(c) without NFC | 58.44 | −0.62 | 20 |
+
+- **(a)** Without the split, 86 more gold boundaries fall inside a glued token, where no tagger can place them exactly.
+- **(b)** Tagging words loses 20 boundaries that a VnCoreNLP word crosses, and gives about 10% fewer units (287,179 vs 318,860 in train), each rarer as a feature. Its partial F1 is slightly higher (82.91 vs 82.59), so the loss is in exact edges.
+- **(c)** NFC changes no boundary. It merges spelling variants of the same syllable, so the CRF's word features see each one more often.
+- **Caveat:** each variant is one deterministic run, so the changes have no spread. They are small (under 1 point) and should be reported as such.
+
+**Demo:** the sidebar offers SYS-ML, SYS-DL or both side by side. SYS-DL uses the seed-42 checkpoints on the laptop CPU and VnCoreNLP for raw text. Each system loads once, and a system that cannot load (for example, missing checkpoints) shows its error in its own column while the other still runs.
+
 ## Phase 9: Freeze, run test once, error analysis (Thu 12/11)
 1. **Freeze:** copy the chosen configs to `configs/final/`, commit, and `git tag final-configs`. Then run **test once** for both systems and all seeds. Run PhoBERT on the laptop CPU, or on the GPU if the CPU is too slow.
 2. **`07_error_sample.py`**

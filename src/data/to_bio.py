@@ -4,6 +4,7 @@ Stage-1 tags carry only the aspect (B-BATTERY, I-BATTERY, ..., O); polarity stay
 """
 import unicodedata
 from collections import Counter
+from typing import Sequence
 
 from src.data.tokenize import Token, glued_split_points
 from src.data.validate import ASPECTS, boundary_inside_word, is_word_char
@@ -88,6 +89,25 @@ def repair_bio(tags: list[str]) -> list[str]:
         out.append(tag)
         prev = tag
     return out
+
+
+def tags_to_word_tags(tags: Sequence[str], words: Sequence[Sequence[int]]) -> list[str]:
+    """A word's tag is the tag of its first syllable (gold-mode words never cross a span boundary)."""
+    return [tags[word[0]] for word in words]
+
+
+def word_tags_to_tags(word_tags: Sequence[str], words: Sequence[Sequence[int]], n_tokens: int) -> list[str]:
+    """Syllable tags from word tags, BIO-repaired. Words with no tag (truncated comments) stay O.
+
+    A tagged word puts its tag on its first syllable and I- on the rest. Shared by the word-level
+    models: PhoBERT (stage 1) and the word-level CRF of ablation E5(b)."""
+    tags = ["O"] * n_tokens
+    for word, tag in zip(words, word_tags):
+        if tag == "O":
+            continue
+        for k, i in enumerate(word):
+            tags[i] = f"{tag[:2] if k == 0 else 'I-'}{tag[2:]}"
+    return repair_bio(tags)
 
 
 def bio_to_spans(tokens: list[Token], tags: list[str]) -> list[tuple[int, int, str]]:
