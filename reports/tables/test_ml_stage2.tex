@@ -1,0 +1,14 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrr}
+\toprule
+model & accuracy & macro F1 & POSITIVE F1 & NEGATIVE F1 & NEUTRAL F1 & NEUTRAL R \\
+\midrule
+Majority & 61.52 & 25.39 & 76.18 & 0.00 & 0.00 & 0.00 \\
+TF-IDF + LR & 91.27 & 81.02 & 94.65 & 90.24 & 58.17 & 52.02 \\
+\bottomrule
+\end{tabular}
+\caption{Stage 2 (polarity) on gold spans, test}
+\label{tab:test_ml_stage2}
+\end{table}
