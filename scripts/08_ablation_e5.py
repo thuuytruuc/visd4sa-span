@@ -11,8 +11,8 @@ dev in inference mode exactly as E1 is (04_train_stage1.py):
                   as for PhoBERT.
 - no_nfc          E5(c): features read the raw token text instead of its NFC form (P1 off).
 
-Every variant uses E1's selected c1/c2 (reports/results/e1_crf_dev.json), so differences come from the
-preprocessing alone. The table also counts, per variant, the dev gold span boundaries that fall inside a
+Every variant uses E1's selected c1/c2 and its max_iter (reports/results/e1_crf_dev.json), so differences
+come from the preprocessing alone. The table also counts, per variant, the dev gold span boundaries that fall inside a
 unit in inference mode: no tagger over those units can predict such a boundary exactly.
 
 Writes reports/results/e5_crf_dev.json and reports/tables/dev_e5_ablation.{csv,tex}; the models go to
@@ -25,8 +25,6 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import NamedTuple
-
-import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -135,19 +133,23 @@ def table_rows(results: dict) -> list[dict]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", default="configs/crf.yaml")
-    parser.add_argument("--variants", nargs="+", choices=list(VARIANTS), default=list(VARIANTS))
+    parser.add_argument("--variants", nargs="+", choices=list(VARIANTS), default=list(VARIANTS),
+                        help="a real run needs full: it is the baseline every change is measured against")
     parser.add_argument("--limit", type=int, default=None, help="use only the first N training comments (debug run)")
     parser.add_argument("--jobs", type=int, default=4, help="variants trained in parallel (1: in this process)")
     args = parser.parse_args()
 
-    config = yaml.safe_load((ROOT / args.config).read_text(encoding="utf-8"))
-    e1 = json.loads((RESULTS_DIR / "e1_crf_dev.json").read_text(encoding="utf-8"))
-    c1, c2 = e1["config"]["selected"]["c1"], e1["config"]["selected"]["c2"]
+    variants = list(dict.fromkeys(args.variants))  # a repeated variant would train twice into one checkpoint
     debug = args.limit is not None
+    if not debug and "full" not in variants:  # checked before training: the results and table would lose their baseline
+        sys.exit("a real run must include the full variant: it is checked against E1 and is the baseline of every "
+                 "change, and the results file and table it writes replace the existing ones (--limit for a debug run)")
+    e1 = json.loads((RESULTS_DIR / "e1_crf_dev.json").read_text(encoding="utf-8"))
+    # Every setting is E1's own, so the full variant can reproduce it and the variants differ only in preprocessing.
+    c1, c2, max_iter = e1["config"]["selected"]["c1"], e1["config"]["selected"]["c2"], e1["config"]["max_iter"]
     model_dir = CHECKPOINTS / ("crf_e5_debug" if debug else "crf_e5")
-    jobs = [(v, c1, c2, config["max_iter"], args.limit, str(model_dir / f"{v}.crfsuite")) for v in args.variants]
-    print(f"E5 on dev: {', '.join(args.variants)} with E1's c1={c1} c2={c2}, max_iter {config['max_iter']}", flush=True)
+    jobs = [(v, c1, c2, max_iter, args.limit, str(model_dir / f"{v}.crfsuite")) for v in variants]
+    print(f"E5 on dev: {', '.join(variants)} with E1's c1={c1} c2={c2}, max_iter {max_iter}", flush=True)
 
     results = {}
     if args.jobs > 1:
@@ -169,8 +171,8 @@ def main() -> None:
                      "reproduce E1, so nothing was written")
     path = save_run(
         "e5_crf_dev_debug" if debug else "e5_crf_dev",
-        {"model": "crf", "c1": c1, "c2": c2, "max_iter": config["max_iter"], "limit": args.limit,
-         "variants": args.variants, "selection": "E1's selected c1/c2 for every variant; dev, inference mode"},
+        {"model": "crf", "c1": c1, "c2": c2, "max_iter": max_iter, "limit": args.limit,
+         "variants": variants, "selection": "E1's selected c1/c2 and max_iter for every variant; dev, inference mode"},
         {"variants": results},
     )
     if not debug:

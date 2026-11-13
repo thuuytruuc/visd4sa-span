@@ -6,6 +6,7 @@ import sys
 import threading
 import time
 import uuid
+from contextlib import AbstractContextManager, nullcontext
 from pathlib import Path
 from typing import NamedTuple
 
@@ -35,7 +36,9 @@ class LoadedSystem(NamedTuple):
     models: pipeline.MLModels | pipeline.DLModels
     load_seconds: float
     version: str  # unique per load: run_prediction's cache key, so older models' predictions are never reused
-    lock: threading.Lock  # one prediction at a time: sessions share the models, VnCoreNLP's JVM and torch
+    # SYS-DL: one prediction at a time, since sessions share torch and VnCoreNLP's JVM. SYS-ML needs none
+    # (CRFTagger.predict is thread-safe), so its sessions don't queue.
+    lock: AbstractContextManager
 
 
 @st.cache_resource(show_spinner="Loading models...")
@@ -46,14 +49,24 @@ def load_system(system: str) -> LoadedSystem:
     the checkpoints and the pipeline's own process-wide cache is never touched. SYS-DL also starts
     VnCoreNLP's JVM here, so its first prediction is not slower than the others and a missing Java
     or VnCoreNLP shows up as a loading error.
+
+    A failed load is not cached, so Streamlit retries it on every rerun. SYS-DL therefore starts
+    VnCoreNLP before reading PhoBERT: without Java each rerun fails at once instead of rereading ~1 GB.
     """
     start = time.perf_counter()
     if system == "ml":
-        models = pipeline.read_ml()
-    else:
-        models = pipeline.read_dl(DL_SEED)
-        pipeline.segment_text("pin trâu")
+        return LoadedSystem(system, pipeline.read_ml(), time.perf_counter() - start, uuid.uuid4().hex, nullcontext())
+    pipeline.segment_text("pin trâu")
+    models = pipeline.read_dl(DL_SEED)
     return LoadedSystem(system, models, time.perf_counter() - start, uuid.uuid4().hex, threading.Lock())
+
+
+def project_path(path: str) -> str:
+    """`path` relative to the project, with / on every OS; other paths as given."""
+    try:
+        return Path(path).resolve().relative_to(ROOT).as_posix()
+    except ValueError:
+        return path
 
 
 @st.cache_data(show_spinner=False, max_entries=256, hash_funcs={LoadedSystem: lambda loaded: loaded.version})
@@ -106,8 +119,7 @@ def show_system(system: str, text: str, compact: bool) -> None:
     except FileNotFoundError as err:
         hint = (f"copy `checkpoints/phobert_token_seed{DL_SEED}` and `checkpoints/phobert_seq_seed{DL_SEED}` from "
                 "the GPU machine, and set up VnCoreNLP (see README)" if system == "dl" else "train the models (see README)")
-        missing = str(err.filename or err).replace(f"{ROOT}/", "")
-        st.error(f"Missing: `{missing}`. To use {name}, {hint}.")
+        st.error(f"Missing: `{project_path(str(err.filename or err))}`. To use {name}, {hint}.")
         return
     except Exception as err:  # corrupt checkpoint, library version mismatch, no Java, ...
         st.error(f"Could not load {name}: {type(err).__name__}: {err}. See README.")
