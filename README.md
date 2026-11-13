@@ -54,7 +54,12 @@ Under the project's descriptive mean-difference-versus-seed-std rule, there is n
 
 The official supplied split has one train/dev text overlap (and four excess duplicate train texts); this limitation is documented without changing splits. Checkpoints, data, full logs and `.venv` remain local/ignored; Git does not transfer model weights.
 
-PhoBERT Stage 1 training/evaluation is implemented. **PhoBERT Stage 2 and full SYS-DL inference/evaluation remain unimplemented**; accepting `--model phobert` or `--system dl` does not mean those branches work yet. The error-sampling script is also a stub.
+Both systems are complete on dev:
+- **Stage 2 (E2, gold spans):** PhoBERT macro-F1 89.24 ± 1.08 vs TF-IDF + LR 81.54 ([table](reports/tables/dev_e2_stage2.csv)).
+- **End to end (E7, pipeline exact triple F1):** SYS-DL 57.04 ± 0.55 vs SYS-ML 55.28 ([DL](reports/tables/dev_dl_e7_triple.csv), [ML](reports/tables/dev_ml_e7_triple.csv)).
+- **Preprocessing ablation (E5):** removing the glued-word split, NFC, or tagging words instead of syllables each lowers the CRF's exact F1 by 0.6–0.9 points ([table](reports/tables/dev_e5_ablation.csv)).
+
+The test split has not been evaluated (spec §6: once, after configs are frozen). The error-sampling script is still a stub.
 
 ## Data
 
@@ -74,6 +79,7 @@ python scripts/04_train_stage1.py --model crf|phobert
 python scripts/05_train_stage2.py --model majority|lr|phobert
 python scripts/06_evaluate.py          # exact/partial/triple F1, confusion matrices, LaTeX tables
 python scripts/07_error_sample.py      # sample dev errors for manual analysis
+python scripts/08_ablation_e5.py       # E5: CRF without each preprocessing step (about 5 min on 4 cores)
 ```
 
 ## Tests
@@ -89,6 +95,10 @@ Scope discovery to `tests/` so archived source snapshots under ignored `logs/` a
 ```bash
 streamlit run app/streamlit_app.py
 ```
+
+Pick **SYS-ML**, **SYS-DL** or **Both, side by side** in the sidebar. Each system needs its trained models in `checkpoints/`; a system that is missing them shows what to copy, and the other one still runs.
+- **SYS-ML** needs `crf.crfsuite` and `lr.joblib`, from scripts 04 and 05.
+- **SYS-DL** needs `phobert_token_seed42/` and `phobert_seq_seed42/`, copied from the GPU machine (about 1 GB in all). It also needs VnCoreNLP (`python scripts/setup_vncorenlp.py`) and Java, because it segments raw text into words. PhoBERT runs on the laptop CPU: the first comment loads the models and starts the JVM, which takes several seconds, and later comments take well under a second.
 
 ## Layout
 

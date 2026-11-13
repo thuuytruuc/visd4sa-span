@@ -1,0 +1,16 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+variant & exact micro P & exact micro R & exact micro F1 & change & exact macro F1 & partial micro F1 & unreachable boundaries \\
+\midrule
+Full: NFC (P1), glued-word split (P2), syllables & 62.75 & 55.78 & 59.06 &  & 55.75 & 82.59 & 20 \\
+E5(a) without the glued-word split & 61.98 & 54.80 & 58.17 & -0.89 & 54.79 & 82.47 & 106 \\
+E5(b) words (P4) instead of syllables & 62.02 & 55.30 & 58.47 & -0.59 & 54.56 & 82.91 & 40 \\
+E5(c) without NFC & 62.14 & 55.16 & 58.44 & -0.62 & 55.24 & 82.05 & 20 \\
+\bottomrule
+\end{tabular}
+\caption{E5: preprocessing ablation, CRF stage 1 on dev (inference mode); change in exact micro F1 vs full}
+\label{tab:dev_e5_ablation}
+\end{table}

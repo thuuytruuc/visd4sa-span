@@ -461,6 +461,14 @@ def test_dl_summary_needs_the_same_seeds_in_both_configs(evaluation, eval_env, t
         _evaluate(evaluation, monkeypatch, "--summarize")
 
 
+def test_read_dl_names_a_missing_checkpoint(tmp_path, monkeypatch):
+    import src.pipeline.predict as predict_module
+
+    monkeypatch.setattr(predict_module, "CHECKPOINTS", tmp_path)
+    with pytest.raises(FileNotFoundError, match="phobert_token_seed42"):
+        predict_module.read_dl(42, "cpu")
+
+
 def test_read_dl_uses_the_configs_inference_settings():
     import yaml
 

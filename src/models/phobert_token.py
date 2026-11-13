@@ -29,7 +29,7 @@ from transformers import (
     get_linear_schedule_with_warmup,
 )
 
-from src.data.to_bio import TAGS, repair_bio
+from src.data.to_bio import TAGS, tags_to_word_tags, word_tags_to_tags  # noqa: F401 (re-exported)
 from src.utils import _replace
 
 IGNORE_INDEX = -100
@@ -61,22 +61,6 @@ def encode_words(tokenizer, words: Sequence[str], max_length: int) -> Encoded:
 def encode_cached(tokenizer, words: tuple[str, ...], max_length: int) -> Encoded:
     """`encode_words` for repeated evaluation. Callers must not modify the returned lists."""
     return encode_words(tokenizer, words, max_length)
-
-
-def tags_to_word_tags(tags: Sequence[str], words: Sequence[Sequence[int]]) -> list[str]:
-    """A word's tag is the tag of its first syllable (gold-mode words never cross a span boundary)."""
-    return [tags[word[0]] for word in words]
-
-
-def word_tags_to_tags(word_tags: Sequence[str], words: Sequence[Sequence[int]], n_tokens: int) -> list[str]:
-    """Syllable tags from word tags, BIO-repaired. Words with no tag (truncated comments) stay O."""
-    tags = ["O"] * n_tokens
-    for word, tag in zip(words, word_tags):
-        if tag == "O":
-            continue
-        for k, i in enumerate(word):
-            tags[i] = f"{tag[:2] if k == 0 else 'I-'}{tag[2:]}"
-    return repair_bio(tags)
 
 
 def training_example(tokenizer, record: dict, max_length: int) -> tuple[dict, bool]:

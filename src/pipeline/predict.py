@@ -66,10 +66,12 @@ def read_dl(seed: int = 42, device: str | None = None) -> DLModels:
     from src.utils import get_device
 
     device = device or get_device()
-    return DLModels(
-        PhoBERTTagger.load(CHECKPOINTS / f"phobert_token_seed{seed}", **inference_settings("phobert_token.yaml", device)),
-        PolarityClassifier.load(CHECKPOINTS / f"phobert_seq_seed{seed}", **inference_settings("phobert_seq.yaml", device)),
-    )
+    paths = CHECKPOINTS / f"phobert_token_seed{seed}", CHECKPOINTS / f"phobert_seq_seed{seed}"
+    for path in paths:  # transformers would report a missing folder as a Hub lookup failure
+        if not path.is_dir():
+            raise FileNotFoundError(path)
+    return DLModels(PhoBERTTagger.load(paths[0], **inference_settings("phobert_token.yaml", device)),
+                    PolarityClassifier.load(paths[1], **inference_settings("phobert_seq.yaml", device)))
 
 
 load_dl = lru_cache(maxsize=None)(read_dl)  # process-wide cache, like load_ml
