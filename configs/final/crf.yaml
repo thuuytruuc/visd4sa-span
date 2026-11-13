@@ -1,0 +1,7 @@
+# Frozen for the single test run (spec §6). Generated from reports/results; do not edit by hand.
+# Selected on dev by exact micro-F1 in inference mode (E1, reports/results/e1_crf_dev.json).
+seed: 42
+c1: 0.1
+c2: 0.5
+max_iter: 200
+checkpoint: checkpoints/crf.crfsuite

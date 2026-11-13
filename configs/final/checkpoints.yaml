@@ -1,0 +1,34 @@
+# Frozen for the single test run (spec §6). Generated from reports/results; do not edit by hand.
+# 06_evaluate.py --split test refuses any model whose sha256 differs from these.
+ml:
+  crf:
+    path: checkpoints/crf.crfsuite
+    sha256: d9151a0edf7bd6a0113c7a14231252c28391b85d0c468fa62a49273f7a40416f
+  lr:
+    path: checkpoints/lr.joblib
+    sha256: fa0fc393852f8c749baf06efaf4564e73410aabdd435c554227c328b435e05d8
+  majority:
+    path: checkpoints/majority.joblib
+    sha256: ec8441870db31d63255adf66f55b1104e8779276c4c2a3141fefedbf9301cf66
+dl:
+  42:
+    stage1:
+      path: checkpoints/phobert_token_seed42
+      sha256: 526b733fbe5a15628dd9d468d764546a1451cfb88a4ebe1ffd5524fc6e6cb0a9
+    stage2:
+      path: checkpoints/phobert_seq_seed42
+      sha256: 2ea0e73cfa50022ccd66a0c52ccdc7549d9a382705883e8a8589a45789ba465e
+  1234:
+    stage1:
+      path: checkpoints/phobert_token_seed1234
+      sha256: 4ae451cd47b2467f49f5165709dea0ef590b936354dee5314ee9c7e7d5381498
+    stage2:
+      path: checkpoints/phobert_seq_seed1234
+      sha256: 92f7c1b3989659eb79be247249f56af83d1bb9b15042fcebcbdf6619eaaf2c4e
+  2026:
+    stage1:
+      path: checkpoints/phobert_token_seed2026
+      sha256: a73c557ea11a04b6e49fc8d0de39e1125ce7f9c96b23d7fffade6c60605ea977
+    stage2:
+      path: checkpoints/phobert_seq_seed2026
+      sha256: cb909c3c7cd993d5346d214c36c576d270d083c4a3dece69ccb41aaefefded0e

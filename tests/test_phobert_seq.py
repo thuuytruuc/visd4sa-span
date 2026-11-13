@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 pytest.importorskip("torch")  # deliberately not in requirements.txt
 
@@ -427,6 +428,41 @@ def test_test_split_without_a_hash_needs_the_dev_evaluation_first(evaluation, ev
     with pytest.raises(SystemExit, match="evaluate seed 42 on dev first"):
         _evaluate(evaluation, monkeypatch, "--seed", "42", "--split", "test", "--confirm-test")
     assert _nothing_written(eval_env)
+
+
+def _freeze(evaluation, env, monkeypatch, stage2_sha256: str | None = None) -> None:
+    """configs/final/checkpoints.yaml for seed 42 as the tests' checkpoints are, or with another stage-2 hash."""
+    frozen = {"ml": {}, "dl": {42: {
+        stage: {"path": f"checkpoints/{evaluation.TRAINED[stage][0].format(42)}",
+                "sha256": utils.dir_sha256(env.checkpoints / evaluation.TRAINED[stage][0].format(42))}
+        for stage in ("stage1", "stage2")}}}
+    if stage2_sha256:
+        frozen["dl"][42]["stage2"]["sha256"] = stage2_sha256
+    path = env.root / "configs" / "final" / "checkpoints.yaml"
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(frozen), encoding="utf-8")
+    monkeypatch.setattr(evaluation, "FROZEN", path)
+
+
+def test_test_split_needs_frozen_models(evaluation, eval_env, monkeypatch):
+    monkeypatch.setattr(evaluation, "FROZEN", eval_env.root / "configs" / "final" / "checkpoints.yaml")
+    with pytest.raises(SystemExit, match="freeze the configs"):
+        _evaluate(evaluation, monkeypatch, "--seed", "42", "--split", "test", "--confirm-test")
+    assert _nothing_written(eval_env)
+
+
+def test_test_split_refuses_a_model_that_is_not_the_frozen_one(evaluation, eval_env, monkeypatch):
+    _freeze(evaluation, eval_env, monkeypatch, stage2_sha256="0" * 64)  # e.g. seed 42 retrained after the freeze
+    with pytest.raises(SystemExit, match="phobert_seq_seed42 is not the frozen model"):
+        _evaluate(evaluation, monkeypatch, "--seed", "42", "--split", "test", "--confirm-test")
+    assert _nothing_written(eval_env)
+
+
+def test_test_split_records_the_frozen_models(evaluation, eval_env, monkeypatch):
+    _freeze(evaluation, eval_env, monkeypatch)
+    _evaluate(evaluation, monkeypatch, "--seed", "42", "--split", "test", "--confirm-test")
+    config = json.loads((eval_env.results / "eval_dl_test_42.json").read_text(encoding="utf-8"))["config"]
+    assert config["frozen"]["stage1"]["sha256"] == config["checkpoint"]["stage1"]["sha256"]
 
 
 def test_dl_summary_writes_the_e7_table(evaluation, eval_env, monkeypatch):

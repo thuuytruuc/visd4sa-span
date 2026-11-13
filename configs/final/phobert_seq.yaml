@@ -1,0 +1,16 @@
+# Frozen for the single test run (spec §6). Generated from reports/results; do not edit by hand.
+# Training config as run (e2_phobert_dev_<seed>.json). Each seed keeps its best epoch by dev macro-F1 on gold spans:
+#   seed 42: epoch 3
+#   seed 1234: epoch 4
+#   seed 2026: epoch 3
+model_name: vinai/phobert-base
+seeds: [42, 1234, 2026]
+lr: 3.0e-5
+epochs: 5
+batch_size: 16                  # effective batch 16; on OOM use 8 with grad accumulation 2 (spec §5.5)
+gradient_accumulation_steps: 1
+max_length: 256
+warmup_ratio: 0.1
+fp16: true
+weight_decay: 0.0
+max_grad_norm: 1.0

@@ -11,7 +11,8 @@ Runs the system end to end on a split through `src.pipeline.predict` (the same c
 Writes reports/results/eval_{system}_{split}.json, reports/tables/{split}_{system}_*.{csv,tex},
 reports/figures/{split}_{system}_confusion_*.pdf and the predictions (offsets only) to
 checkpoints/predictions/{system}_{split}.jsonl. Test is run once, after configs are frozen
-(spec §6), so `--split test` needs `--confirm-test`.
+(spec §6), so `--split test` needs `--confirm-test`, and every model must match its sha256 in
+configs/final/checkpoints.yaml.
 
 SYS-DL runs once per `--seed`, pairing stage-1 seed i with stage-2 seed i, on the segmentation precomputed in
 data/processed (no Java needed). It first checks that each checkpoint is the one its E1/E2 run trained (by the
@@ -35,9 +36,10 @@ from src.eval.confusion import aspect_confusion, polarity_confusion  # noqa: E40
 from src.eval.span_metrics import polarity_scores, stage1_scores, triple_scores  # noqa: E402
 from src.eval.tables import PAPER, percent, plot_confusion, write_table  # noqa: E402
 from src.pipeline.predict import predict_polarity, predict_spans, read_dl  # noqa: E402
-from src.utils import RESULTS_DIR, ROOT, dir_sha256, save_run, seed_run_problems  # noqa: E402
+from src.utils import RESULTS_DIR, ROOT, dir_sha256, file_sha256, save_run, seed_run_problems  # noqa: E402
 
 PROCESSED = ROOT / "data" / "processed"
+FROZEN = ROOT / "configs" / "final" / "checkpoints.yaml"
 TABLES = ROOT / "reports" / "tables"
 FIGURES = ROOT / "reports" / "figures"
 CHECKPOINTS = ROOT / "checkpoints"
@@ -70,6 +72,29 @@ def gpu_name(device: str) -> str | None:
     import torch
 
     return torch.cuda.get_device_name(0)
+
+
+def frozen_checkpoints(system: str, seed: int | None, digests: dict[str, str] | None = None) -> dict:
+    """Test only (spec §6): the models must be the ones frozen in configs/final/checkpoints.yaml, by sha256.
+
+    `digests` are hashes already computed for these entries (SYS-DL's, by trained_checkpoints); others are
+    computed here. Returns the frozen entries, which the test run records."""
+    if not FROZEN.exists():
+        sys.exit(f"{FROZEN.relative_to(ROOT)} is missing: freeze the configs and models before evaluating test (spec §6)")
+    frozen = yaml.safe_load(FROZEN.read_text(encoding="utf-8"))[system]
+    if system == "dl":
+        if seed not in frozen:
+            sys.exit(f"seed {seed} is not frozen in {FROZEN.relative_to(ROOT)}")
+        frozen = frozen[seed]
+    for name, entry in frozen.items():
+        path = ROOT / entry["path"]
+        if not path.exists():
+            sys.exit(f"{entry['path']} is missing; it is frozen in {FROZEN.relative_to(ROOT)}")
+        digest = (digests or {}).get(name) or (dir_sha256(path) if path.is_dir() else file_sha256(path))
+        if digest != entry["sha256"]:
+            sys.exit(f"{entry['path']} is not the frozen model (sha256 differs from {FROZEN.relative_to(ROOT)}): "
+                     "restore it; test is evaluated only with the frozen models")
+    return frozen
 
 
 def trained_checkpoints(seed: int, split: str) -> tuple[dict, dict]:
@@ -185,6 +210,10 @@ def main() -> None:
 
     if is_dl:  # before predicting: a checkpoint that isn't the trained one stops the run here
         checkpoints, trained = trained_checkpoints(args.seed, args.split)
+    frozen = None
+    if args.split == "test":  # likewise a model that isn't the frozen one
+        known = {stage: c["sha256"] for stage, c in checkpoints.items()} if is_dl else None
+        frozen = frozen_checkpoints(args.system, args.seed, known)
     t0 = time.perf_counter()
     if is_dl:
         models = read_dl(args.seed)
@@ -281,6 +310,8 @@ def main() -> None:
     else:
         run_name = f"eval_{args.system}_{args.split}"
         run_config = {"system": args.system, "split": args.split, "seconds": round(seconds, 1)}
+    if frozen is not None:
+        run_config["frozen"] = frozen
     path = save_run(run_name, run_config, metrics)
 
     print(f"E1 stage 1   exact micro F1 {s1['exact']['micro']['f1']:.4f} macro {s1['exact']['macro_f1']:.4f} | "

@@ -65,7 +65,7 @@ def check_real_run(commit: str, effective_batch: int, allow_dirty: bool = False)
         sys.exit(f"effective batch is {effective_batch}, but spec §5.5 needs {EFFECTIVE_BATCH}: use batch 16, or --batch-size 8 --accumulation 2")
 
 
-def _file_sha256(path: Path) -> str:
+def file_sha256(path: Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -78,7 +78,7 @@ def dir_sha256(path: str | Path) -> str:
     path = Path(path)
     h = hashlib.sha256()
     for p in sorted(q for q in path.rglob("*") if q.is_file()):
-        h.update(f"{p.relative_to(path).as_posix()}\0{_file_sha256(p)}\n".encode())
+        h.update(f"{p.relative_to(path).as_posix()}\0{file_sha256(p)}\n".encode())
     return h.hexdigest()
 
 
@@ -90,7 +90,7 @@ def snapshot_source(root: Path = ROOT) -> str:
     """
     files = sorted([*root.glob("src/**/*.py"), *root.glob("scripts/*.py"), *root.glob("tests/**/*.py"),
                     *root.glob("configs/**/*.yaml"), root / "requirements.txt"])
-    manifest = {p.relative_to(root).as_posix(): _file_sha256(p) for p in files}
+    manifest = {p.relative_to(root).as_posix(): file_sha256(p) for p in files}
     digest = hashlib.sha256(json.dumps(manifest, sort_keys=True).encode()).hexdigest()
     snapshot = root / "logs" / "source_snapshots" / digest
     for p in files:
@@ -98,7 +98,7 @@ def snapshot_source(root: Path = ROOT) -> str:
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists():
             shutil.copy2(p, target)
-        if _file_sha256(target) != manifest[p.relative_to(root).as_posix()]:
+        if file_sha256(target) != manifest[p.relative_to(root).as_posix()]:
             raise RuntimeError(f"source snapshot differs: {target}")
     (snapshot / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return digest
