@@ -143,7 +143,7 @@ def seed_run_problems(runs: list[dict], allow_mixed_commits: bool = False, requi
     problems = []
     if len(runs) < 2:
         problems.append(f"a std needs at least 2 seeds, got {len(runs)}")
-    configs = [{k: v for k, v in run["config"].items() if k not in ("seed", "checkpoint")} for run in runs]
+    configs = [{k: v for k, v in run["config"].items() if k not in ("seed", "checkpoint", "frozen")} for run in runs]
     for key in sorted({k for config in configs for k in config}):
         values = {repr(config.get(key)) for config in configs}
         if len(values) > 1:
