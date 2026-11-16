@@ -170,6 +170,11 @@ def test_seed_runs_that_cannot_be_averaged_are_refused(other, expected):
     assert any(expected in p for p in seed_run_problems([_run(42), other]))
 
 
+def test_the_frozen_models_of_each_seed_differ_by_design():
+    runs = [_run(s, frozen={"stage1": {"sha256": f"h{s}"}}) for s in (42, 1234, 2026)]
+    assert seed_run_problems(runs) == []
+
+
 def test_mixed_commits_can_be_allowed_but_settings_cannot():
     assert seed_run_problems([_run(42), _run(1234, commit="def")], allow_mixed_commits=True) == []
     assert seed_run_problems([_run(42), _run(1234, commit="def", batch_size=8)], allow_mixed_commits=True) != []

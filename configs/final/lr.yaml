@@ -1,0 +1,6 @@
+# Frozen for the single test run (spec §6). Generated from reports/results; do not edit by hand.
+# Selected on dev by macro-F1 on gold spans (E2, reports/results/e2_lr_dev.json).
+seed: 42
+C: 10
+class_weight: null
+checkpoint: checkpoints/lr.joblib

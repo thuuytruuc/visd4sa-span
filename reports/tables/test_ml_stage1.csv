@@ -1,0 +1,4 @@
+setting,micro P,micro R,micro F1,macro F1
+Exact,63.02,57.08,59.90,56.59
+Partial,87.85,79.57,83.50,78.57
+"Paper, exact (test)",64.96,66.85,65.89,62.76

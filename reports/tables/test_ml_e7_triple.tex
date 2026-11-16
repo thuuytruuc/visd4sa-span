@@ -1,0 +1,17 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+setting & micro P & micro R & micro F1 & macro F1 \\
+\midrule
+Oracle, exact & 91.27 & 91.27 & 91.27 & 76.49 \\
+Oracle, partial & 91.27 & 91.27 & 91.27 & 76.49 \\
+Pipeline, exact & 59.48 & 53.87 & 56.53 & 41.03 \\
+Pipeline, partial & 80.78 & 73.16 & 76.78 & 56.15 \\
+Paper, exact (test) & 61.78 & 62.99 & 62.38 & 45.70 \\
+\bottomrule
+\end{tabular}
+\caption{End-to-end triple F1, oracle vs pipeline, test, SYS-ML}
+\label{tab:test_ml_e7_triple}
+\end{table}
