@@ -44,3 +44,10 @@ def test_summary_rows_give_ml_values_dl_mean_std_and_the_paper(figures):
     ml, dl, paper = figures.summary_rows(metrics(0.5), [metrics(0.6), metrics(0.7), metrics(0.8)])
     assert ml["S1 exact micro F1"] == 0.5 and dl["S2 macro F1"] == "70.00 ± 10.00"
     assert (paper["S1 exact micro F1"], paper["triple exact macro F1"]) == (0.6589, 0.4570) and "S2 accuracy" not in paper
+
+
+def test_e5_axis_keeps_every_change_and_label_room(figures):
+    for changes in ([-0.89, -0.59, -0.62], [0.3, -0.5], [0.2, 0.4], [0.0, 0.0]):
+        lo, hi = figures.e5_xlim(changes)
+        assert lo < min(0, *changes) and hi > max(0, *changes)
+    assert figures.e5_xlim([0.2, 0.4])[1] > 0.4 + 0.5  # room for the label right of a positive change

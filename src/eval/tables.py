@@ -58,13 +58,28 @@ def write_table(rows: Sequence[dict], stem: str | Path, caption: str = "") -> No
     stem.with_suffix(".tex").write_text("\n".join(lines), encoding="utf-8")
 
 
-def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path: str | Path, title: str = "") -> None:
-    """Row-normalized heatmap with raw counts in the cells; rows are gold, columns predicted."""
+def pyplot():
+    """matplotlib.pyplot on the non-interactive Agg backend: figures are only ever written to files."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
+    return plt
+
+
+def save_figure(fig, path: str | Path) -> None:
+    """Write `fig` to `path` and close it; no timestamp in the file, so reruns give identical bytes."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, metadata={"CreationDate": None})
+    pyplot().close(fig)
+
+
+def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path: str | Path, title: str = "") -> None:
+    """Row-normalized heatmap with raw counts in the cells; rows are gold, columns predicted."""
     import numpy as np
+
+    plt = pyplot()
 
     m = np.asarray(matrix, dtype=float)
     norm = m / np.maximum(m.sum(axis=1, keepdims=True), 1)
@@ -83,6 +98,4 @@ def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path:
     if title:
         ax.set_title(title)
     fig.tight_layout()
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, metadata={"CreationDate": None})  # no timestamp, so reruns give identical bytes
-    plt.close(fig)
+    save_figure(fig, path)

@@ -19,26 +19,27 @@ feels solid in the hand, but the speaker is too quiet, the staff were very helpf
 \vi{nhân viên phục vụ rất nhiệt tình}{very helpful staff} SER\&ACC\#POSITIVE.
 
 \paragraph{Quality audit.} Table~\ref{tab:audit} lists what we checked. Two findings shape the pipeline:
-offsets are only consistent with the \emph{raw} text (normalising first would move 1{,}618 span edges inside words
-instead of 1{,}024), and most mid-word span edges come from sentences glued together, which are correct spans.
+offsets are only consistent with the \emph{raw} text (normalising first would leave 1{,}618 spans with an edge
+inside a word instead of 1{,}024), and most mid-word span edges come from sentences glued together, which are correct spans.
 
 \begin{table}[t]
 \centering\small
-\begin{tabular}{llp{6.3cm}}
+\begin{tabularx}{\linewidth}{llX}
 \toprule
 Check & Finding & Handling \\
 \midrule
 Overlapping spans & none & one BIO tag per token \\
 Span past the text end & 122 spans, by 1--2 characters & clip \texttt{end} (P3) \\
-Span edge inside a word & 1{,}173 edges (2.9\% of spans) & see the two rows below \\
+Span edge inside a word & 1{,}024 spans (2.9\%), 1{,}173 edges & by cause, in the three rows below \\
 \quad glued sentences (\texttt{tốt][Pin}) & 836 edges & correct: cut the token at the span edge (P2) \\
 \quad misplaced by 1--2 characters & 160 edges & snap to the nearest word edge (P3) \\
+\quad other & 177 edges & kept as annotated \\
 Mixed Unicode forms & 331 comments (3.0\%) & label on raw text, then NFC (P1) \\
 Unsorted span lists & 687 comments & sort by start \\
 Comments without spans & 225 & kept, all \texttt{O} \\
 Length vs PhoBERT's 256 & longest 205 whitespace tokens & no comment truncated \\
 \bottomrule
-\end{tabular}
+\end{tabularx}
 \caption{Data audit (all splits). Every count is produced by \texttt{01\_validate.py} and \texttt{02\_to\_bio.py}.}
 \label{tab:audit}
 \end{table}

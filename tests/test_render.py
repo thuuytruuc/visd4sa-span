@@ -62,3 +62,4 @@ def test_load_examples_skips_a_text_whose_rows_disagree(tmp_path):
 
 def test_durations_fit_the_metric_box():
     assert [format_ms(ms) for ms in (3.24, 12.4, 999.4, 1779.2)] == ["3.2 ms", "12 ms", "999 ms", "1.8 s"]
+    assert [format_ms(ms) for ms in (9.94, 9.97, 999.7)] == ["9.9 ms", "10 ms", "1.0 s"]  # the rounding edges

@@ -116,6 +116,7 @@ def _coverage(example: dict) -> set[str]:
 
 def format_ms(ms: float) -> str:
     """A duration short enough for a metric box, which cuts "1779 ms" to "1779 …" in a half-width column."""
-    if ms >= 1000:
+    # Thresholds on the rounded value, so 999.7 ms is "1.0 s" (not "1000 ms") and 9.97 ms is "10 ms" (not "10.0 ms").
+    if round(ms) >= 1000:
         return f"{ms / 1000:.1f} s"
-    return f"{ms:.0f} ms" if ms >= 10 else f"{ms:.1f} ms"
+    return f"{ms:.0f} ms" if round(ms, 1) >= 10 else f"{ms:.1f} ms"

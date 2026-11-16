@@ -5,9 +5,12 @@ dl_dev_<seed>.jsonl for PhoBERT) and first checks that they give the exact tripl
 reports/results/eval_{ml_dev,dl_dev_<seed>}.json, so the errors are those of the reported dev numbers.
 
 Each error gets a suggested type (src/eval/errors.py). Writes:
-- reports/results/errors_{ml,dl}_dev.json: the count of every type over all dev errors (no dataset text).
-- reports/tables/dev_error_types.{csv,tex}: those counts for each system that has a results file.
-- reports/errors/dev_errors_{ml,dl}.csv: `--n` errors sampled with `--seed`, with the comment text and an
+- reports/results/errors_ml_dev.json or errors_dl_dev_<seed>.json: the count of every type over all dev errors
+  (no dataset text).
+- reports/tables/dev_error_types.{csv,tex}: those counts for SYS-ML and for SYS-DL seed 42 (TABLE_DL_SEED, the
+  demo's), whichever have a results file. Another --model-seed writes its own results and sample only.
+- reports/errors/dev_errors_ml.csv or dev_errors_dl_<seed>.csv: `--n` errors sampled with `--seed`, with the comment
+  text and an
   empty `manual_type` column for the hand labelling (adds E-TOK and E-ANN where relevant). It quotes the
   dataset, which has no license, so it is git-ignored and never committed (spec §3.1).
 
@@ -34,6 +37,9 @@ PREDICTIONS = ROOT / "checkpoints" / "predictions"
 ERRORS = ROOT / "reports" / "errors"
 TABLES = ROOT / "reports" / "tables"
 SYSTEMS = {"ml": "SYS-ML (CRF + LR)", "dl": "SYS-DL (PhoBERT)"}
+TABLE_DL_SEED = 42  # the SYS-DL seed in dev_error_types and the report: the demo's
+FIELDS = ["id", "suggested_type", "manual_type", "detail", "gold_label", "gold_span", "gold_text",
+          "pred_label", "pred_span", "pred_text", "text"]  # the sample CSV's columns, written even with no errors
 
 
 def unit_edges(rec: dict, system: str) -> set[int]:
@@ -66,10 +72,16 @@ def type_table(results: dict[str, dict]) -> list[dict]:
             row[f"{system.upper()} errors"] = str(counts.get(t, 0))
             row[f"{system.upper()} share"] = counts.get(t, 0) / total if total else 0.0
         rows.append(row)
-    rows.append({"type": "total", **{k: v for system, counts in results.items()
-                                     for k, v in ((f"{system.upper()} errors", str(sum(counts.values()))),
-                                                  (f"{system.upper()} share", 1.0))}})
-    return rows
+    total = {"type": "total"}
+    for system, counts in results.items():
+        total[f"{system.upper()} errors"] = str(sum(counts.values()))
+        total[f"{system.upper()} share"] = 1.0
+    return rows + [total]
+
+
+def run_name(system: str, model_seed: int) -> str:
+    """The predictions and eval record a run reads: ml_dev, or dl_dev_<seed> for PhoBERT."""
+    return "ml_dev" if system == "ml" else f"dl_dev_{model_seed}"
 
 
 def main() -> None:
@@ -80,7 +92,7 @@ def main() -> None:
     parser.add_argument("--seed", type=int, default=42, help="sampling seed")
     args = parser.parse_args()
 
-    name = "ml_dev" if args.system == "ml" else f"dl_dev_{args.model_seed}"
+    name = run_name(args.system, args.model_seed)
     pred_path = PREDICTIONS / f"{name}.jsonl"
     if not pred_path.exists():
         sys.exit(f"{pred_path.relative_to(ROOT)} is missing: 06_evaluate.py --system {args.system} --split dev writes it"
@@ -103,13 +115,13 @@ def main() -> None:
 
     sample = sorted(random.Random(args.seed).sample(range(len(errors)), min(args.n, len(errors))))
     ERRORS.mkdir(parents=True, exist_ok=True)
-    out = ERRORS / f"dev_errors_{args.system}.csv"
+    out = ERRORS / ("dev_errors_ml.csv" if args.system == "ml" else f"dev_errors_dl_{args.model_seed}.csv")
     with open(out, "w", newline="", encoding="utf-8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(errors[0]))
+        writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()
         writer.writerows(errors[i] for i in sample)
 
-    path = save_run(f"errors_{args.system}_dev",
+    path = save_run(f"errors_{name}",
                     {"system": args.system, "predictions": pred_path.relative_to(ROOT).as_posix(),
                      "predictions_sha256": file_sha256(pred_path), "recorded_in": f"eval_{name}.json",
                      "sample_n": len(sample), "sample_seed": args.seed},
@@ -118,7 +130,7 @@ def main() -> None:
 
     results = {}
     for system in SYSTEMS:
-        p = RESULTS_DIR / f"errors_{system}_dev.json"
+        p = RESULTS_DIR / f"errors_{run_name(system, TABLE_DL_SEED)}.json"
         if p.exists():
             results[system] = json.loads(p.read_text(encoding="utf-8"))["metrics"]["suggested_types"]
     write_table(type_table(results), TABLES / "dev_error_types",

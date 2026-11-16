@@ -18,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.data.validate import ASPECTS  # noqa: E402
-from src.eval.tables import PAPER, PAPER_ASPECT_F1, write_table  # noqa: E402
+from src.eval.tables import PAPER, PAPER_ASPECT_F1, pyplot, save_figure, write_table  # noqa: E402
 from src.utils import RESULTS_DIR, ROOT  # noqa: E402
 
 FIGURES = ROOT / "reports" / "figures"
@@ -83,11 +83,7 @@ def _style(ax, grid_axis: str) -> None:
 
 
 def plot_aspects(scores: dict, path: Path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
+    plt = pyplot()
     aspects = list(scores)[::-1]  # first aspect on top
     h = 0.26
     fig, ax = plt.subplots(figsize=(6.2, 5.4))
@@ -110,17 +106,18 @@ def plot_aspects(scores: dict, path: Path) -> None:
     fig.text(0.01, 0.005, "Number of test gold spans in brackets. The paper does not say which model Table 4 reports.",
              fontsize=7, color=MUTED)
     fig.tight_layout(rect=(0, 0.02, 1, 1))
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, metadata={"CreationDate": None})
-    plt.close(fig)
+    save_figure(fig, path)
+
+
+def e5_xlim(changes: list[float]) -> tuple[float, float]:
+    """x range of the E5 chart: zero and every change, plus room for each label on the side away from zero."""
+    span = max(max(abs(c) for c in changes), 0.1)
+    lo, hi = min(0.0, *changes), max(0.0, *changes)
+    return (lo - 1.6 * span if lo < 0 else -0.15 * span), (hi + 1.6 * span if hi > 0 else 0.15 * span)
 
 
 def plot_e5(variants: dict, path: Path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
+    plt = pyplot()
     base = variants["full"]["scores"]["exact"]["micro"]["f1"]
     names = [v for v in E5_LABELS if v in variants][::-1]
     changes = [100 * (variants[v]["scores"]["exact"]["micro"]["f1"] - base) for v in names]
@@ -130,17 +127,16 @@ def plot_e5(variants: dict, path: Path) -> None:
     ax.plot(changes, range(len(names)), "o", color=COLORS["ml"], markersize=7, markeredgecolor="white")
     for i, (v, c) in enumerate(zip(names, changes)):
         ax.annotate(f"{c:+.2f} pp, {variants[v]['dev_unreachable_boundaries']} unreachable boundaries", (c, i),
-                    xytext=(-8, 0), textcoords="offset points", ha="right", va="center", fontsize=7.5, color=INK)
+                    xytext=(-8 if c < 0 else 8, 0), textcoords="offset points", ha="right" if c < 0 else "left",
+                    va="center", fontsize=7.5, color=INK)
     ax.set_yticks(range(len(names)), [E5_LABELS[v] for v in names])
-    lo = min(changes)
-    ax.set_xlim(lo * 2.6, 0.15)
+    ax.set_xlim(*e5_xlim(changes))
     ax.set_ylim(-0.6, len(names) - 0.4)
     ax.set_xlabel(f"change in dev exact micro F1 (pp) vs full pipeline: {100 * base:.2f}, "
                   f"{variants['full']['dev_unreachable_boundaries']} unreachable", color=INK, fontsize=8.5)
     _style(ax, "x")
     fig.tight_layout()
-    fig.savefig(path, metadata={"CreationDate": None})
-    plt.close(fig)
+    save_figure(fig, path)
 
 
 def main() -> None:

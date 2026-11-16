@@ -99,3 +99,16 @@ def test_type_table_has_a_row_per_type_and_a_total(sampler):
     rows = sampler.type_table({"ml": {"E-MISS": 3, "E-FP": 1}})
     assert [r["type"] for r in rows] == ["E-BND", "E-ASP", "E-POL", "E-MISS", "E-FP", "E-TOK", "total"]
     assert rows[3]["ML errors"] == "3" and rows[3]["ML share"] == 0.75 and rows[-1]["ML errors"] == "4"
+
+
+def test_dl_runs_are_named_by_model_seed(sampler):
+    assert [sampler.run_name("ml", 7), sampler.run_name("dl", 42), sampler.run_name("dl", 1234)] == [
+        "ml_dev", "dl_dev_42", "dl_dev_1234"]
+
+
+def test_error_rows_have_exactly_the_csv_columns(sampler):
+    rec = {"id": "x", "text": "pin trâu quá", "spans": [[0, 8, "BATTERY#POSITIVE"]],
+           "infer": {"tokens": [["pin", 0, 3], ["trâu", 4, 8], ["quá", 9, 12]], "words": [[0], [1], [2]]}}
+    rows = sampler.all_errors([rec], {"x": [(0, 3, "BATTERY#POSITIVE"), (9, 12, "GENERAL#POSITIVE")]}, "ml")
+    assert [r["suggested_type"] for r in rows] == ["E-BND", "E-FP"]
+    assert all(list(r) == sampler.FIELDS for r in rows)
