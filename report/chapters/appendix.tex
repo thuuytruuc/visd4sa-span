@@ -1,0 +1,38 @@
+\section{Task Allocation}
+Both members worked on every part of the project together and contributed equally.
+
+\begin{center}
+\begin{tabular}{llp{8.2cm}r}
+\toprule
+Student & ID & Tasks & Contribution \\
+\midrule
+Trần Thụy Thủy Trúc & 2353259 & Jointly: data audit and preprocessing, building and training SYS-ML and SYS-DL,
+evaluation and error analysis, web demo, report & 100\% \\
+Phạm Nhật Nam & 2352785 & Jointly: as above & 100\% \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{Web Demo}
+The demo (\texttt{app/streamlit\_app.py}) runs locally with \texttt{streamlit run app/streamlit\_app.py}. It loads
+each system once, highlights predicted spans coloured by polarity with an aspect tag, and lists aspect, polarity and
+excerpt with the inference time; both systems can be shown side by side (Figure~\ref{fig:demo}). SYS-DL runs the
+seed-42 checkpoints on the laptop CPU, with VnCoreNLP segmenting raw input. The reviews shown were written for the
+demo; the second one contains the glued word \texttt{nhưngPin}, which P2 splits.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\linewidth]{demo_side_by_side.png}\\[2mm]
+\includegraphics[width=0.9\linewidth]{demo_glued_words.png}
+\caption{The demo with both systems side by side. Bottom: both systems split \texttt{nhưngPin} and start the
+BATTERY span at \textit{Pin}, and both miss the warranty complaint \vi{bảo hành thì chờ cả tuần}{warranty repair
+took a whole week} (SER\&ACC).}
+\label{fig:demo}
+\end{figure}
+
+\section{Further Tables}
+\gen{dev_ml_e6_class_weight}
+\gen{dev_ml_e7_triple}
+\gen{dev_dl_e7_triple}
+\gen{test_dl_e7_triple}
+\gen{test_aspect_f1}

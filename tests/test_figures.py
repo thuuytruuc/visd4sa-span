@@ -34,3 +34,13 @@ def test_aspect_rows_show_the_seed_mean_and_sample_std(figures):
 def test_aspect_scores_read_every_aspect_and_seed(figures):
     scores = figures.aspect_scores()
     assert list(scores) == list(ASPECTS) and all(len(s["dl"]) == 3 for s in scores.values())
+
+
+def test_summary_rows_give_ml_values_dl_mean_std_and_the_paper(figures):
+    def metrics(f1):
+        side = {"micro": {"f1": f1}, "macro_f1": f1}
+        return {"stage1": {"exact": side, "partial": side}, "stage2_oracle": {"accuracy": f1, "macro_f1": f1},
+                "triple_pipeline": {"exact": side}}
+    ml, dl, paper = figures.summary_rows(metrics(0.5), [metrics(0.6), metrics(0.7), metrics(0.8)])
+    assert ml["S1 exact micro F1"] == 0.5 and dl["S2 macro F1"] == "70.00 ± 10.00"
+    assert (paper["S1 exact micro F1"], paper["triple exact macro F1"]) == (0.6589, 0.4570) and "S2 accuracy" not in paper

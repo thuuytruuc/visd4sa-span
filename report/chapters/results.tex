@@ -1,0 +1,80 @@
+\section{Results}\label{sec:results}
+
+\subsection{Development set}
+
+\paragraph{E1, step 1.} The two taggers are level on exact micro-F1 (Table~\ref{tab:dev_e1_stage1}):
+PhoBERT's 59.32 $\pm$ 0.40 is within its seed spread of the CRF's 59.06. They err differently: the CRF is more
+precise (62.8 vs 55.3), PhoBERT finds more spans (recall 64.0 vs 55.8). PhoBERT is clearly ahead only on partial
+macro-F1 (81.3 vs 78.1), that is on the rarer aspects once boundaries are forgiven. Partial F1 is about 23 points
+above exact F1 for both: locating an opinion is much easier than matching its exact extent.
+
+\gen{dev_e1_stage1}
+
+\paragraph{E2 and E6, step 2.} On gold spans PhoBERT is clearly better (Table~\ref{tab:dev_e2_stage2}): 89.2 vs
+81.5 macro-F1, mainly from NEUTRAL (F1 75.9 vs 60.7). Balanced class weights raise LR's NEUTRAL recall
+(54.9 $\to$ 65.2 at $C{=}10$) but lower its macro-F1 (81.5 $\to$ 81.0) and accuracy, so we keep the unweighted model
+(Table~\ref{tab:dev_ml_e6_class_weight} in the appendix).
+
+\gen{dev_e2_stage2}
+
+\paragraph{E7, end to end.} With gold spans the triple F1 is simply step-2 accuracy (91.0 and 95.0).
+With predicted spans it drops to 55.3 (SYS-ML) and 57.0 $\pm$ 0.6 (SYS-DL): step~1 costs 36--38 points, and
+step~2 only 5--9. Tables~\ref{tab:dev_ml_e7_triple} and \ref{tab:dev_dl_e7_triple} are in the appendix.
+
+\paragraph{E5, preprocessing.} Removing any one step lowers the CRF's exact F1 on dev (Figure~\ref{fig:e5}).
+The glued-word split matters most ($-$0.89 points): without it, 106 gold edges instead of 20 fall inside a token
+and can never be predicted exactly. Tagging VnCoreNLP words instead of syllables costs 0.59 points (40 unreachable
+edges), which supports tagging syllables; NFC adds 0.62. Each variant is one deterministic
+run, so these changes have no spread and should be read as small.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\linewidth]{dev_e5_ablation.pdf}
+\caption{E5: change in the CRF's exact micro-F1 on dev when one preprocessing step is removed, in training and
+inference alike, with the number of gold span edges that fall inside a unit at inference.}
+\label{fig:e5}
+\end{figure}
+
+\subsection{Test set}
+
+Table~\ref{tab:test_summary} gives the single test run. It confirms the dev picture:
+step~1 is level (SYS-ML 59.90, SYS-DL 59.67 $\pm$ 0.09; the 0.23-point gap is above the seed spread but too small
+to rank the systems on one test set), PhoBERT is clearly better at polarity (87.0 vs 81.0 macro-F1; NEUTRAL F1
+70.4 vs 58.2), and end to end SYS-DL leads by 0.5 points micro and 3.8 points macro.
+
+\gen{test_summary}
+
+\paragraph{Against the paper.} Both systems trail the paper's best model by about 6 points of exact micro-F1 on
+step~1 and 5.4--5.9 on triples. The gap is in precision, not recall: SYS-DL's triple recall is 62.2 against the
+paper's 63.0, but its precision is 52.6 against 61.8 (Table~\ref{tab:test_dl_e7_triple}). Our macro-F1 for
+triples (44.8) is close to the paper's 45.7, though the paper does not define its macro.
+Two caveats: our gold spans include the P3 fixes, and the paper's per-aspect table does not name its model.
+
+\paragraph{Per aspect.} Figure~\ref{fig:aspects} compares stage-1 F1 per aspect with the paper's Table~4.
+The ranking of aspects agrees: CAMERA and BATTERY are easiest, PRICE and STORAGE hardest for every system.
+By the seed-spread rule, PhoBERT is ahead of the CRF on STORAGE (+6.8, but only 34 test spans), CAMERA (+2.2),
+PERFORMANCE (+1.9) and, barely, BATTERY (+0.4), and behind on DESIGN ($-$3.8) and SER\&ACC ($-$1.8);
+the other four aspects are level. The numbers are in Table~\ref{tab:test_aspect_f1} in the appendix.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.68\linewidth]{test_aspect_f1.pdf}
+\caption{Stage-1 exact F1 per aspect on test, with the number of gold spans, next to the paper's Table~4.
+Error bars: standard deviation over PhoBERT's three seeds.}
+\label{fig:aspects}
+\end{figure}
+
+\paragraph{Polarity confusions.} Figure~\ref{fig:confusion} shows step-2 confusions on test. For both systems
+NEUTRAL is the weak class, and it is mostly confused with POSITIVE; PhoBERT recovers more of it.
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.4\linewidth}\centering
+\includegraphics[width=\linewidth]{test_ml_confusion_polarity.pdf}\\ SYS-ML (TF-IDF + LR)
+\end{minipage}\hspace{0.08\linewidth}
+\begin{minipage}{0.4\linewidth}\centering
+\includegraphics[width=\linewidth]{test_dl_seed42_confusion_polarity.pdf}\\ SYS-DL (PhoBERT, seed 42)
+\end{minipage}
+\caption{Step-2 confusion matrices on test, gold spans; rows are gold, colour is the row-normalised share.}
+\label{fig:confusion}
+\end{figure}

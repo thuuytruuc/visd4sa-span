@@ -112,3 +112,10 @@ def _coverage(example: dict) -> set[str]:
     """Aspects, polarities and full labels an example shows."""
     labels = {label for *_, label in example["labels"]}
     return labels | {part for label in labels for part in split_label(label)}
+
+
+def format_ms(ms: float) -> str:
+    """A duration short enough for a metric box, which cuts "1779 ms" to "1779 …" in a half-width column."""
+    if ms >= 1000:
+        return f"{ms / 1000:.1f} s"
+    return f"{ms:.0f} ms" if ms >= 10 else f"{ms:.1f} ms"

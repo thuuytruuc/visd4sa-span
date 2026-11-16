@@ -1,6 +1,6 @@
 import json
 
-from src.pipeline.render import clean_spans, highlight_html, load_examples, summary_rows
+from src.pipeline.render import clean_spans, format_ms, highlight_html, load_examples, summary_rows
 
 
 def test_highlight_escapes_text_and_labels():
@@ -58,3 +58,7 @@ def test_load_examples_skips_a_text_whose_rows_disagree(tmp_path):
     b = {"text": "x" * 50, "spans": [[0, 5, "BATTERY#NEGATIVE"], [6, 9, "CAMERA#NEGATIVE"]]}
     path.write_text("\n".join(json.dumps(r) for r in [a, b]), encoding="utf-8")
     assert load_examples(path, k=2) == []
+
+
+def test_durations_fit_the_metric_box():
+    assert [format_ms(ms) for ms in (3.24, 12.4, 999.4, 1779.2)] == ["3.2 ms", "12 ms", "999 ms", "1.8 s"]

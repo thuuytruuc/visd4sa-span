@@ -1,5 +1,6 @@
 """Report figures from saved results (spec §7.6), with no model run:
 
+- reports/tables/test_summary.{csv,tex}: the headline test table, both systems and the paper.
 - reports/figures/test_aspect_f1.pdf and reports/tables/test_aspect_f1.{csv,tex}: stage-1 exact F1 per aspect
   on test for SYS-ML, SYS-DL (mean ± std over the seeds) and the paper's Table 4 (spec §7.1).
   Reads eval_ml_test.json and eval_dl_test_<seed>.json for the seeds in eval_dl_test.json.
@@ -17,7 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.data.validate import ASPECTS  # noqa: E402
-from src.eval.tables import PAPER_ASPECT_F1, write_table  # noqa: E402
+from src.eval.tables import PAPER, PAPER_ASPECT_F1, write_table  # noqa: E402
 from src.utils import RESULTS_DIR, ROOT  # noqa: E402
 
 FIGURES = ROOT / "reports" / "figures"
@@ -45,6 +46,30 @@ def aspect_rows(scores: dict) -> list[dict]:
     return [{"aspect": a, "test gold": str(s["gold"]), "SYS-ML F1": s["ml"],
              "SYS-DL F1": f"{100 * statistics.mean(s['dl']):.2f} ± {100 * statistics.stdev(s['dl']):.2f}",
              "Paper F1 (Table 4)": s["paper"]} for a, s in scores.items()]
+
+
+SUMMARY = {  # column -> how to read it from a 06_evaluate metrics record
+    "S1 exact micro F1": lambda m: m["stage1"]["exact"]["micro"]["f1"],
+    "S1 exact macro F1": lambda m: m["stage1"]["exact"]["macro_f1"],
+    "S1 partial micro F1": lambda m: m["stage1"]["partial"]["micro"]["f1"],
+    "S2 accuracy": lambda m: m["stage2_oracle"]["accuracy"],
+    "S2 macro F1": lambda m: m["stage2_oracle"]["macro_f1"],
+    "triple exact micro F1": lambda m: m["triple_pipeline"]["exact"]["micro"]["f1"],
+    "triple exact macro F1": lambda m: m["triple_pipeline"]["exact"]["macro_f1"],
+}
+
+
+def summary_rows(ml: dict, dl: list[dict]) -> list[dict]:
+    """Both systems on test, all three stages; SYS-DL as mean ± sample std over its seeds; the paper's
+    Aspect and Aspect-polarity rows (its polarity-only setting is a different task, so S2 stays empty)."""
+    rows = [{"system": "SYS-ML (CRF + LR)", **{c: get(ml) for c, get in SUMMARY.items()}},
+            {"system": f"SYS-DL (PhoBERT, {len(dl)} seeds)",
+             **{c: f"{100 * statistics.mean(v):.2f} ± {100 * statistics.stdev(v):.2f}"
+                for c, get in SUMMARY.items() for v in [[get(m) for m in dl]]}}]
+    a, ap = PAPER["aspect"], PAPER["aspect_polarity"]
+    rows.append({"system": "Paper (BiLSTM-CRF)", "S1 exact micro F1": a["micro_f1"], "S1 exact macro F1": a["macro_f1"],
+                 "triple exact micro F1": ap["micro_f1"], "triple exact macro F1": ap["macro_f1"]})
+    return rows
 
 
 def _style(ax, grid_axis: str) -> None:
@@ -119,12 +144,16 @@ def plot_e5(variants: dict, path: Path) -> None:
 
 
 def main() -> None:
+    seeds = load("eval_dl_test")["config"]["seeds"]
+    write_table(summary_rows(load("eval_ml_test")["metrics"], [load(f"eval_dl_test_{s}")["metrics"] for s in seeds]),
+                TABLES / "test_summary", "Test results of both systems. S1: span + aspect; S2: polarity on gold spans; "
+                "triple: end-to-end pipeline. SYS-DL: mean ± std over 3 seeds")
     scores = aspect_scores()
     write_table(aspect_rows(scores), TABLES / "test_aspect_f1",
                 "Stage-1 exact F1 per aspect on test: SYS-ML, SYS-DL (mean ± std over 3 seeds) and the paper's Table 4")
     plot_aspects(scores, FIGURES / "test_aspect_f1.pdf")
     plot_e5(load("e5_crf_dev")["metrics"]["variants"], FIGURES / "dev_e5_ablation.pdf")
-    print("wrote reports/figures/{test_aspect_f1,dev_e5_ablation}.pdf and reports/tables/test_aspect_f1.{csv,tex}")
+    print("wrote reports/figures/{test_aspect_f1,dev_e5_ablation}.pdf and reports/tables/test_{summary,aspect_f1}.{csv,tex}")
 
 
 if __name__ == "__main__":

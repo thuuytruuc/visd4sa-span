@@ -1,0 +1,28 @@
+\section{Experiments}\label{sec:exp}
+
+\paragraph{Protocol.} All choices are made on dev. The chosen configurations and model files were then frozen
+(tagged \texttt{final-configs}, with each model's SHA-256), and test was evaluated once; the evaluator refuses
+any model whose hash differs from the frozen one. PhoBERT runs three seeds (42, 1234, 2026) and we report the mean
+$\pm$ sample standard deviation; the ML models are deterministic and run once. We call a difference clear only when
+it exceeds the seed standard deviation; this is a descriptive rule, not a significance test.
+
+\paragraph{Hyperparameters.} CRF: $c_1 \in \{0.01, 0.1, 0.5\} \times c_2 \in \{0.01, 0.1, 0.5, 1, 2\}$,
+200 iterations; selected $c_1{=}0.1$, $c_2{=}0.5$. LR: $C \in \{0.1, 1, 10, 30, 100\}$, with and without balanced
+class weights; selected $C{=}10$, unweighted (E6). PhoBERT, both steps: learning rate $3\cdot10^{-5}$, batch 16,
+10\% warm-up, maximum length 256 (no comment was truncated), mixed precision; 8 epochs for step~1 and 5 for step~2,
+keeping the epoch with the best dev score (step~1: epoch 8 for every seed; step~2: epochs 3, 4, 3).
+
+\paragraph{Experiments.}
+E1 compares the step-1 taggers; E2 the polarity classifiers on gold spans, against a majority baseline;
+E7 the end-to-end systems in oracle and pipeline mode; E5 ablates preprocessing for the CRF; E6 tests class weights
+for the rare NEUTRAL class.
+
+\paragraph{Metrics.} A predicted span is \emph{exact} when start, end and label all match a gold span, as in the
+paper. \emph{Partial} matching pairs spans with the same label one-to-one by largest character overlap
+(at least one character). We report micro P/R/F1 and macro-F1, the unweighted mean of per-label F1 over 10 aspects
+or 30 aspect\#polarity labels (the paper does not define its macro, so micro-F1 is the main comparison).
+Step~2 reports accuracy, per-class F1 and macro-F1, the main metric given the 6\% NEUTRAL class.
+
+\paragraph{Hardware.} PhoBERT was trained on a local NVIDIA RTX 5060 Ti (16\,GB; Windows 11, Python 3.10, PyTorch
+2.14 with CUDA 13.0) in half precision. SYS-DL's single test run used an Apple M2 laptop CPU in full precision for all
+three seeds; on dev this change moved seed 42's step-1 F1 by 0.05 points and left step~2 unchanged.

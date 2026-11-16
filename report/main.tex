@@ -1,36 +1,112 @@
-\documentclass[11pt]{article}
-\usepackage[utf8]{inputenc}
+% NLP (CO3085) report, on the HCMUT report template (bkthesis.sty, LogoBK.png).
+% Build here with: latexmk -pdf main.tex. On Overleaf, upload overleaf_upload.zip from the project root and
+% set report/main.tex as the main document. Tables and figures are read from ../reports, which the scripts
+% generate, so every number matches the code: rerun the scripts, then rebuild.
+\documentclass[12pt,a4paper,oneside]{article}  % sections run on: no page break per section
+\usepackage{makecell}
 \usepackage[T5]{fontenc}
-\usepackage[margin=2.5cm]{geometry}
-\usepackage{booktabs,graphicx,hyperref}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\addto\captionsenglish{\renewcommand{\refname}{References}}
+\usepackage{graphicx}
+\usepackage{mathptmx}
+\usepackage{url}
+\usepackage{hyperref}
+\hypersetup{colorlinks, citecolor=black, filecolor=black, linkcolor=black, urlcolor=black}
+\usepackage{fancyhdr}
+\usepackage{tikz}
+\usetikzlibrary{positioning, arrows.meta, calc}
+\usepackage{amsmath,amssymb}
+\usepackage{array,tabularx}
+\usepackage{adjustbox}
+\usepackage{booktabs}
+\usepackage{etoolbox}
 
-\title{ViSD4SA-Span: Aspect-Based Opinion Span Detection in Vietnamese Phone Reviews}
-\author{Member 1 \and Member 2}
-\date{\today}
+% Paths work whether the build runs in report/ (latexmk here) or in the project root (Overleaf).
+\makeatletter
+\def\input@path{{./}{report/}}
+\makeatother
+% article already has an abstract environment; bkthesis defines its own (one page, centred title)
+\let\abstract\relax
+\let\endabstract\relax
+\usepackage{bkthesis}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+
+% Generated tables shrink to the text width when wider, and keep their size otherwise.
+\BeforeBeginEnvironment{tabular}{\begin{adjustbox}{max width=\linewidth}}
+\AfterEndEnvironment{tabular}{\end{adjustbox}}
+\graphicspath{{../reports/figures/}{reports/figures/}{./}{report/}}
+\newcommand{\gen}[1]{\IfFileExists{../reports/tables/#1.tex}{\input{../reports/tables/#1}}{\input{reports/tables/#1}}}
+% Marks text still to be filled in: remove every \pending before submitting.
+\newcommand{\pending}[1]{\textcolor{red}{[#1]}}
+\newcommand{\vi}[2]{\textit{#1} (`#2')}  % Vietnamese with an English gloss
+
+\crname{REPORT\\[2pt] {\fontsize{14}{20}\selectfont NATURAL LANGUAGE PROCESSING (CO3085)}}
+\ctname{Aspect-Based Opinion Span Detection in Vietnamese Phone Reviews on the UIT-ViSD4SA Dataset}
+\cstuname{
+    \begin{tabular}{@{}l c@{}}
+        \textbf{Student name} & \textbf{Student ID} \\
+        Trần Thụy Thủy Trúc & 2353259 \\
+        Phạm Nhật Nam & 2352785 \\
+    \end{tabular}
+}
+\csSupervise{Trương Vĩnh Lân}
+
+\thesislayout
 
 \begin{document}
-\maketitle
+\coverpage
 
-\section{Introduction}
-\section{Related Work}
-\section{Dataset Description}
-\section{Methodology}
-\section{Experiments}
-\section{Results}
-\section{Error Analysis}
-\section{Conclusion}
+\pagenumbering{roman}
+\begin{abstract}
+Given a Vietnamese phone review, we find each opinion span, its aspect (one of ten) and its polarity.
+We solve it in two steps, span + aspect detection as sequence labelling and polarity classification per span, and compare
+a traditional system (CRF + TF-IDF/logistic regression, SYS-ML) with a transformer system (PhoBERT for both steps, SYS-DL)
+on UIT-ViSD4SA. Four preprocessing steps handle the data's real problems: mixed Unicode forms, sentences glued together
+when line breaks were lost, slightly misplaced gold offsets, and Vietnamese word segmentation.
+On the test set, run once with frozen configurations, both systems reach about 60 exact span F1 for step 1;
+PhoBERT is clearly better at polarity (87.0 vs 81.0 macro-F1) and slightly better end to end
+(57.0 vs 56.5 exact triple F1, against 62.4 for the original paper's BiLSTM-CRF).
+Most remaining errors are span boundaries, then missed spans for the CRF and extra spans for PhoBERT; wrong aspects
+and polarities are rare.
+\end{abstract}
 
-\appendix
-\section{Task Allocation}
-\begin{tabular}{lll}
-\toprule
-Member & Tasks & Contribution \\
-\midrule
-Member 1 & All tasks done jointly & 100\% \\
-Member 2 & All tasks done jointly & 100\% \\
-\bottomrule
-\end{tabular}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
 
+\fancypagestyle{plain}{%
+\fancyhf{}
+\fancyfoot[LE, RO]{\thepage}
+\renewcommand{\headrulewidth}{0.0pt}
+}
+\pagestyle{fancy}
+\renewcommand{\sectionmark}[1]{\markboth{\MakeUppercase{#1}}{}}
+\fancyhf{}
+\fancyhead[LE,RO]{\leftmark}
+\fancyhead[RE,LO]{}
+\fancyfoot[LE,RO]{\thepage}
+\renewcommand{\footrulewidth}{0.4pt}
+
+\input{chapters/introduction}
+\input{chapters/related_work}
+\input{chapters/dataset}
+\input{chapters/methodology}
+\input{chapters/experiments}
+\input{chapters/results}
+\input{chapters/error_analysis}
+\input{chapters/conclusion}
+
+% ---------- References ----------
+\phantomsection
+\addcontentsline{toc}{section}{References}
 \bibliographystyle{plain}
-\bibliography{references}
+\IfFileExists{references.bib}{\bibliography{references}}{\bibliography{report/references}}
+
+% ---------- Appendices ----------
+\clearpage
+\appendix
+\input{chapters/appendix}
+
 \end{document}

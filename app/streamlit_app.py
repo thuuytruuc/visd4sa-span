@@ -18,7 +18,7 @@ import streamlit as st  # noqa: E402
 
 from src.pipeline import predict as pipeline  # noqa: E402
 from src.pipeline.render import (  # noqa: E402
-    SUMMARY_COLUMNS, TEST_PATH, highlight_html, legend_html, load_examples, summary_rows,
+    SUMMARY_COLUMNS, TEST_PATH, format_ms, highlight_html, legend_html, load_examples, summary_rows,
 )
 
 SYSTEM_NAMES = {"ml": "SYS-ML: CRF + TF-IDF/LR", "dl": "SYS-DL: PhoBERT + PhoBERT"}
@@ -134,7 +134,7 @@ def show_system(system: str, text: str, compact: bool) -> None:
     st.html(highlight_html(text, spans))
     c1, c2, c3 = st.columns(3)
     c1.metric("Spans", len(rows))
-    c2.metric("Inference time", f"{elapsed_ms:.0f} ms" if elapsed_ms >= 10 else f"{elapsed_ms:.1f} ms")
+    c2.metric("Inference time", format_ms(elapsed_ms))
     c3.metric("Model load (once)", f"{loaded.load_seconds:.1f} s")
     if system == "dl":
         st.caption(f"PhoBERT checkpoints of seed {DL_SEED}, on {loaded.models.tagger.device.upper()}; "

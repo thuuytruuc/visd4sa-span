@@ -52,3 +52,6 @@ report/*.fdb_latexmk
 .DS_Store
 .vscode/
 .idea/
+
+# Report bundle for Overleaf (rebuilt on demand)
+overleaf_upload.zip
