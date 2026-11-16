@@ -1,0 +1,15 @@
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lrrrrrrr}
+\toprule
+system & S1 exact micro F1 & S1 exact macro F1 & S1 partial micro F1 & S2 accuracy & S2 macro F1 & triple exact micro F1 & triple exact macro F1 \\
+\midrule
+SYS-ML (CRF + LR) & 59.90 & 56.59 & 83.50 & 91.27 & 81.02 & 56.53 & 41.03 \\
+SYS-DL (PhoBERT, 3 seeds) & 59.67 ± 0.09 & 56.93 ± 0.16 & 82.60 ± 0.13 & 94.23 ± 0.25 & 87.01 ± 0.29 & 57.00 ± 0.11 & 44.80 ± 0.31 \\
+Paper (BiLSTM-CRF) & 65.89 & 62.76 &  &  &  & 62.38 & 45.70 \\
+\bottomrule
+\end{tabular}
+\caption{Test results of both systems. S1: span + aspect; S2: polarity on gold spans; triple: end-to-end pipeline. SYS-DL: mean ± std over 3 seeds}
+\label{tab:test_summary}
+\end{table}
