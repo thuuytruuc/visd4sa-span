@@ -1,0 +1,131 @@
+"""Report figures from saved results (spec §7.6), with no model run:
+
+- reports/figures/test_aspect_f1.pdf and reports/tables/test_aspect_f1.{csv,tex}: stage-1 exact F1 per aspect
+  on test for SYS-ML, SYS-DL (mean ± std over the seeds) and the paper's Table 4 (spec §7.1).
+  Reads eval_ml_test.json and eval_dl_test_<seed>.json for the seeds in eval_dl_test.json.
+- reports/figures/dev_e5_ablation.pdf: E5, the change in the CRF's exact micro F1 on dev when one
+  preprocessing step is removed. Reads e5_crf_dev.json.
+
+Colors are the first three slots of the validated categorical palette; the paper's bars are also hatched,
+so the figure reads in black and white.
+"""
+import json
+import statistics
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from src.data.validate import ASPECTS  # noqa: E402
+from src.eval.tables import PAPER_ASPECT_F1, write_table  # noqa: E402
+from src.utils import RESULTS_DIR, ROOT  # noqa: E402
+
+FIGURES = ROOT / "reports" / "figures"
+TABLES = ROOT / "reports" / "tables"
+COLORS = {"ml": "#2a78d6", "dl": "#eb6834", "paper": "#1baf7a"}
+INK, MUTED, GRID = "#0b0b0b", "#52514e", "#e4e3df"
+E5_LABELS = {"no_glued_split": "(a) without glued-word split",
+             "words": "(b) words instead of syllables", "no_nfc": "(c) without NFC"}
+
+
+def load(name: str) -> dict:
+    return json.loads((RESULTS_DIR / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def aspect_scores() -> dict:
+    """Per aspect: test gold count, SYS-ML F1, SYS-DL F1 per seed, paper F1 (fractions)."""
+    ml = load("eval_ml_test")["metrics"]["stage1"]["exact"]["per_label"]
+    seeds = load("eval_dl_test")["config"]["seeds"]
+    dl = [load(f"eval_dl_test_{s}")["metrics"]["stage1"]["exact"]["per_label"] for s in seeds]
+    return {a: {"gold": ml[a]["gold"], "ml": ml[a]["f1"], "dl": [d[a]["f1"] for d in dl], "paper": PAPER_ASPECT_F1[a]}
+            for a in ASPECTS}
+
+
+def aspect_rows(scores: dict) -> list[dict]:
+    return [{"aspect": a, "test gold": str(s["gold"]), "SYS-ML F1": s["ml"],
+             "SYS-DL F1": f"{100 * statistics.mean(s['dl']):.2f} ± {100 * statistics.stdev(s['dl']):.2f}",
+             "Paper F1 (Table 4)": s["paper"]} for a, s in scores.items()]
+
+
+def _style(ax, grid_axis: str) -> None:
+    for side in ("top", "right"):
+        ax.spines[side].set_visible(False)
+    for side in ("left", "bottom"):
+        ax.spines[side].set_color(MUTED)
+    ax.tick_params(colors=MUTED, labelcolor=INK, labelsize=8)
+    ax.grid(axis=grid_axis, color=GRID, linewidth=0.8)
+    ax.set_axisbelow(True)
+
+
+def plot_aspects(scores: dict, path: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    aspects = list(scores)[::-1]  # first aspect on top
+    h = 0.26
+    fig, ax = plt.subplots(figsize=(6.2, 5.4))
+    for k, (key, label) in enumerate((("ml", "SYS-ML (CRF)"), ("dl", "SYS-DL (PhoBERT), mean ± std"),
+                                      ("paper", "Paper, Table 4"))):
+        ys = [i + (1 - k) * h for i in range(len(aspects))]
+        if key == "dl":
+            vals = [100 * statistics.mean(scores[a]["dl"]) for a in aspects]
+            err = [100 * statistics.stdev(scores[a]["dl"]) for a in aspects]
+        else:
+            vals, err = [100 * scores[a][key] for a in aspects], None
+        ax.barh(ys, vals, height=h - 0.03, color=COLORS[key], label=label, xerr=err,
+                error_kw={"ecolor": INK, "elinewidth": 0.8, "capsize": 1.5},
+                hatch="////" if key == "paper" else None, edgecolor="white", linewidth=0.6)
+    ax.set_yticks(range(len(aspects)), [f"{a} ({scores[a]['gold']})" for a in aspects])
+    ax.set_xlim(0, 100)
+    ax.set_xlabel("stage-1 exact F1 on test (%)", color=INK, fontsize=9)
+    _style(ax, "x")
+    ax.legend(loc="lower center", bbox_to_anchor=(0.45, 1.0), ncol=3, frameon=False, fontsize=8)
+    fig.text(0.01, 0.005, "Number of test gold spans in brackets. The paper does not say which model Table 4 reports.",
+             fontsize=7, color=MUTED)
+    fig.tight_layout(rect=(0, 0.02, 1, 1))
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, metadata={"CreationDate": None})
+    plt.close(fig)
+
+
+def plot_e5(variants: dict, path: Path) -> None:
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    base = variants["full"]["scores"]["exact"]["micro"]["f1"]
+    names = [v for v in E5_LABELS if v in variants][::-1]
+    changes = [100 * (variants[v]["scores"]["exact"]["micro"]["f1"] - base) for v in names]
+    fig, ax = plt.subplots(figsize=(6.2, 2.3))
+    ax.axvline(0, color=MUTED, linewidth=1)
+    ax.hlines(range(len(names)), changes, 0, color=COLORS["ml"], linewidth=2)
+    ax.plot(changes, range(len(names)), "o", color=COLORS["ml"], markersize=7, markeredgecolor="white")
+    for i, (v, c) in enumerate(zip(names, changes)):
+        ax.annotate(f"{c:+.2f} pp, {variants[v]['dev_unreachable_boundaries']} unreachable boundaries", (c, i),
+                    xytext=(-8, 0), textcoords="offset points", ha="right", va="center", fontsize=7.5, color=INK)
+    ax.set_yticks(range(len(names)), [E5_LABELS[v] for v in names])
+    lo = min(changes)
+    ax.set_xlim(lo * 2.6, 0.15)
+    ax.set_ylim(-0.6, len(names) - 0.4)
+    ax.set_xlabel(f"change in dev exact micro F1 (pp) vs full pipeline: {100 * base:.2f}, "
+                  f"{variants['full']['dev_unreachable_boundaries']} unreachable", color=INK, fontsize=8.5)
+    _style(ax, "x")
+    fig.tight_layout()
+    fig.savefig(path, metadata={"CreationDate": None})
+    plt.close(fig)
+
+
+def main() -> None:
+    scores = aspect_scores()
+    write_table(aspect_rows(scores), TABLES / "test_aspect_f1",
+                "Stage-1 exact F1 per aspect on test: SYS-ML, SYS-DL (mean ± std over 3 seeds) and the paper's Table 4")
+    plot_aspects(scores, FIGURES / "test_aspect_f1.pdf")
+    plot_e5(load("e5_crf_dev")["metrics"]["variants"], FIGURES / "dev_e5_ablation.pdf")
+    print("wrote reports/figures/{test_aspect_f1,dev_e5_ablation}.pdf and reports/tables/test_aspect_f1.{csv,tex}")
+
+
+if __name__ == "__main__":
+    main()
