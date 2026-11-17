@@ -12,7 +12,12 @@ Each error gets a suggested type (src/eval/errors.py). Writes:
 - reports/errors/dev_errors_ml.csv or dev_errors_dl_<seed>.csv: `--n` errors sampled with `--seed`, with the comment
   text and an
   empty `manual_type` column for the hand labelling (adds E-TOK and E-ANN where relevant). It quotes the
-  dataset, which has no license, so it is git-ignored and never committed (spec §3.1).
+  dataset, which has no license, so it is git-ignored and never committed (spec §3.1). A sample that already
+  holds hand labels is never overwritten (--overwrite-labels to replace it anyway).
+
+`--tabulate-manual` samples nothing: it reads the hand-labelled samples of SYS-ML and SYS-DL seed 42, checks every
+row has one valid type, and writes reports/tables/dev_error_manual.{csv,tex} and reports/results/errors_manual_dev.json
+(counts only, no dataset text).
 
 Dev only: test is never used for analysis (spec §7.5).
 """
@@ -38,6 +43,7 @@ ERRORS = ROOT / "reports" / "errors"
 TABLES = ROOT / "reports" / "tables"
 SYSTEMS = {"ml": "SYS-ML (CRF + LR)", "dl": "SYS-DL (PhoBERT)"}
 TABLE_DL_SEED = 42  # the SYS-DL seed in dev_error_types and the report: the demo's
+MANUAL_TYPES = (*TYPES, "E-ANN")  # E-ANN (suspected gold error) is only ever given by hand
 FIELDS = ["id", "suggested_type", "manual_type", "detail", "gold_label", "gold_span", "gold_text",
           "pred_label", "pred_span", "pred_text", "text"]  # the sample CSV's columns, written even with no errors
 
@@ -79,6 +85,62 @@ def type_table(results: dict[str, dict]) -> list[dict]:
     return rows + [total]
 
 
+def sample_path(system: str, model_seed: int) -> Path:
+    return ERRORS / ("dev_errors_ml.csv" if system == "ml" else f"dev_errors_dl_{model_seed}.csv")
+
+
+def has_labels(path: Path) -> bool:
+    """Whether a sample CSV exists with any hand label filled in."""
+    if not path.exists():
+        return False
+    with open(path, newline="", encoding="utf-8") as f:
+        return any(row.get("manual_type", "").strip() for row in csv.DictReader(f))
+
+
+def manual_counts(rows: list[dict], name: str) -> tuple[Counter, int]:
+    """Counts of the hand-labelled types, and how many differ from the suggested type. Every row needs one type."""
+    bad = [i + 2 for i, r in enumerate(rows) if r.get("manual_type", "").strip() not in MANUAL_TYPES]
+    if bad:
+        raise ValueError(f"{name}: manual_type missing or not one of {', '.join(MANUAL_TYPES)} on line(s) "
+                         f"{', '.join(map(str, bad))}")
+    counts = Counter(r["manual_type"].strip() for r in rows)
+    return counts, sum(r["manual_type"].strip() != r["suggested_type"] for r in rows)
+
+
+def manual_table(results: dict[str, Counter]) -> list[dict]:
+    rows = []
+    for t in (*MANUAL_TYPES, "total"):
+        row = {"type": t}
+        for system, counts in results.items():
+            n = sum(counts.values()) if t == "total" else counts.get(t, 0)
+            row[f"{system.upper()} sample"] = str(n)
+        rows.append(row)
+    return rows
+
+
+def tabulate_manual() -> None:
+    results, changed, config = {}, {}, {}
+    for system in SYSTEMS:
+        path = sample_path(system, TABLE_DL_SEED)
+        if not path.exists():
+            sys.exit(f"{path.relative_to(ROOT)} is missing: sample and label it first")
+        with open(path, newline="", encoding="utf-8") as f:
+            rows = list(csv.DictReader(f))
+        try:
+            results[system], changed[system] = manual_counts(rows, path.name)
+        except ValueError as err:
+            sys.exit(str(err))
+        config[system] = {"sample": path.relative_to(ROOT).as_posix(), "sample_sha256": file_sha256(path)}
+    write_table(manual_table(results), TABLES / "dev_error_manual",
+                "Hand-labelled types of the 50 sampled dev errors per system (SYS-DL seed 42)")
+    path = save_run("errors_manual_dev", config,
+                    {s: {"types": {t: results[s].get(t, 0) for t in MANUAL_TYPES}, "changed_from_suggested": changed[s]}
+                     for s in SYSTEMS})
+    for s in SYSTEMS:
+        print(f"{SYSTEMS[s]}: {dict(results[s])}, {changed[s]} differ from the suggested type")
+    print(f"wrote {path.relative_to(ROOT)} and reports/tables/dev_error_manual.{{csv,tex}}")
+
+
 def run_name(system: str, model_seed: int) -> str:
     """The predictions and eval record a run reads: ml_dev, or dl_dev_<seed> for PhoBERT."""
     return "ml_dev" if system == "ml" else f"dl_dev_{model_seed}"
@@ -86,18 +148,32 @@ def run_name(system: str, model_seed: int) -> str:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--system", choices=list(SYSTEMS), required=True)
+    parser.add_argument("--system", choices=list(SYSTEMS))
     parser.add_argument("--n", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42, help="sampling seed")
     parser.add_argument("--model-seed", type=int, default=None,
                         help="SYS-DL: which seed's predictions (default 42, the demo's)")
+    parser.add_argument("--overwrite-labels", action="store_true", help="replace a sample that holds hand labels")
+    parser.add_argument("--tabulate-manual", action="store_true",
+                        help="count the hand labels of both samples instead of sampling (needs no --system)")
     args = parser.parse_args()
+    if args.tabulate_manual:
+        if args.system is not None or args.model_seed is not None or args.overwrite_labels:
+            parser.error("--tabulate-manual reads both systems' samples: it takes no --system, --model-seed or "
+                         "--overwrite-labels")
+        tabulate_manual()
+        return
+    if args.system is None:
+        parser.error("--system is required unless --tabulate-manual")
     if args.system == "ml" and args.model_seed is not None:
         parser.error("--model-seed needs --system dl: SYS-ML has one deterministic model")
     if args.model_seed is None:
         args.model_seed = TABLE_DL_SEED
 
     name = run_name(args.system, args.model_seed)
+    out = sample_path(args.system, args.model_seed)
+    if has_labels(out) and not args.overwrite_labels:  # before any work: a new sample would erase the hand labels
+        sys.exit(f"{out.relative_to(ROOT)} holds hand labels; pass --overwrite-labels to replace it with a new sample")
     pred_path = PREDICTIONS / f"{name}.jsonl"
     if not pred_path.exists():
         sys.exit(f"{pred_path.relative_to(ROOT)} is missing: 06_evaluate.py --system {args.system} --split dev writes it"
@@ -120,7 +196,6 @@ def main() -> None:
 
     sample = sorted(random.Random(args.seed).sample(range(len(errors)), min(args.n, len(errors))))
     ERRORS.mkdir(parents=True, exist_ok=True)
-    out = ERRORS / ("dev_errors_ml.csv" if args.system == "ml" else f"dev_errors_dl_{args.model_seed}.csv")
     with open(out, "w", newline="", encoding="utf-8") as f:
         writer = csv.DictWriter(f, fieldnames=FIELDS)
         writer.writeheader()

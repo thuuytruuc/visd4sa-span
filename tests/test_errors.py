@@ -121,3 +121,38 @@ def test_model_seed_is_refused_for_sys_ml():
     out = subprocess.run([sys.executable, str(ROOT / "scripts" / "07_error_sample.py"), "--system", "ml",
                           "--model-seed", "1234"], capture_output=True, text=True, cwd=ROOT)
     assert out.returncode == 2 and "--model-seed needs --system dl" in out.stderr
+
+
+@pytest.fixture(scope="module")
+def sampler():
+    spec = importlib.util.spec_from_file_location("error_sample", ROOT / "scripts" / "07_error_sample.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_manual_counts_need_one_valid_type_per_row(sampler):
+    rows = [{"suggested_type": "E-FP", "manual_type": "E-ANN"}, {"suggested_type": "E-BND", "manual_type": " E-BND "}]
+    counts, changed = sampler.manual_counts(rows, "x.csv")
+    assert counts == {"E-ANN": 1, "E-BND": 1} and changed == 1
+    with pytest.raises(ValueError, match="line\\(s\\) 3"):
+        sampler.manual_counts([rows[0], {"suggested_type": "E-FP", "manual_type": ""}], "x.csv")
+    with pytest.raises(ValueError):
+        sampler.manual_counts([{"suggested_type": "E-FP", "manual_type": "FP"}], "x.csv")
+
+
+def test_manual_table_has_every_type_and_a_total(sampler):
+    from collections import Counter
+
+    rows = sampler.manual_table({"ml": Counter({"E-BND": 2, "E-ANN": 1}), "dl": Counter({"E-FP": 3})})
+    assert [r["type"] for r in rows] == [*sampler.MANUAL_TYPES, "total"]
+    assert rows[-1] == {"type": "total", "ML sample": "3", "DL sample": "3"}
+
+
+def test_a_labelled_sample_is_detected(sampler, tmp_path):
+    path = tmp_path / "s.csv"
+    assert not sampler.has_labels(path)
+    path.write_text("id,manual_type\na,\n", encoding="utf-8")
+    assert not sampler.has_labels(path)
+    path.write_text("id,manual_type\na,\nb,E-BND\n", encoding="utf-8")
+    assert sampler.has_labels(path)
