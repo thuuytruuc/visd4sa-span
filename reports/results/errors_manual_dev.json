@@ -1,0 +1,41 @@
+{
+  "name": "errors_manual_dev",
+  "time": "2026-11-17T04:13:14+00:00",
+  "commit": "00e8e1cd4a784384c85f871e89b7bc9da6c1f097",
+  "config": {
+    "ml": {
+      "sample": "reports/errors/dev_errors_ml.csv",
+      "sample_sha256": "bb32e32042eada5a93d4d8e8b1d1cdc80bd638f55b8790ebbd86bf78b38cc952"
+    },
+    "dl": {
+      "sample": "reports/errors/dev_errors_dl_42.csv",
+      "sample_sha256": "fcb4852004da5dee59a839348a55ffd5f9739fb7a0c1afa6a9036b1f3106faf8"
+    }
+  },
+  "metrics": {
+    "ml": {
+      "types": {
+        "E-BND": 26,
+        "E-ASP": 1,
+        "E-POL": 7,
+        "E-MISS": 11,
+        "E-FP": 3,
+        "E-TOK": 0,
+        "E-ANN": 2
+      },
+      "changed_from_suggested": 2
+    },
+    "dl": {
+      "types": {
+        "E-BND": 23,
+        "E-ASP": 2,
+        "E-POL": 0,
+        "E-MISS": 3,
+        "E-FP": 14,
+        "E-TOK": 0,
+        "E-ANN": 8
+      },
+      "changed_from_suggested": 8
+    }
+  }
+}
