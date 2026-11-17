@@ -112,3 +112,12 @@ def test_error_rows_have_exactly_the_csv_columns(sampler):
     rows = sampler.all_errors([rec], {"x": [(0, 3, "BATTERY#POSITIVE"), (9, 12, "GENERAL#POSITIVE")]}, "ml")
     assert [r["suggested_type"] for r in rows] == ["E-BND", "E-FP"]
     assert all(list(r) == sampler.FIELDS for r in rows)
+
+
+def test_model_seed_is_refused_for_sys_ml():
+    import subprocess
+    import sys
+
+    out = subprocess.run([sys.executable, str(ROOT / "scripts" / "07_error_sample.py"), "--system", "ml",
+                          "--model-seed", "1234"], capture_output=True, text=True, cwd=ROOT)
+    assert out.returncode == 2 and "--model-seed needs --system dl" in out.stderr

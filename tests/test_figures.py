@@ -51,3 +51,8 @@ def test_e5_axis_keeps_every_change_and_label_room(figures):
         lo, hi = figures.e5_xlim(changes)
         assert lo < min(0, *changes) and hi > max(0, *changes)
     assert figures.e5_xlim([0.2, 0.4])[1] > 0.4 + 0.5  # room for the label right of a positive change
+
+
+def test_e5_xlim_with_no_changes(figures):
+    lo, hi = figures.e5_xlim([])  # only the full variant: no crash, a small range around zero
+    assert lo < 0 < hi

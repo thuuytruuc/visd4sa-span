@@ -87,10 +87,15 @@ def run_name(system: str, model_seed: int) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--system", choices=list(SYSTEMS), required=True)
-    parser.add_argument("--model-seed", type=int, default=42, help="SYS-DL: which seed's predictions (default 42, the demo's)")
     parser.add_argument("--n", type=int, default=50)
     parser.add_argument("--seed", type=int, default=42, help="sampling seed")
+    parser.add_argument("--model-seed", type=int, default=None,
+                        help="SYS-DL: which seed's predictions (default 42, the demo's)")
     args = parser.parse_args()
+    if args.system == "ml" and args.model_seed is not None:
+        parser.error("--model-seed needs --system dl: SYS-ML has one deterministic model")
+    if args.model_seed is None:
+        args.model_seed = TABLE_DL_SEED
 
     name = run_name(args.system, args.model_seed)
     pred_path = PREDICTIONS / f"{name}.jsonl"

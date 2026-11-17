@@ -111,8 +111,9 @@ def plot_aspects(scores: dict, path: Path) -> None:
 
 def e5_xlim(changes: list[float]) -> tuple[float, float]:
     """x range of the E5 chart: zero and every change, plus room for each label on the side away from zero."""
-    span = max(max(abs(c) for c in changes), 0.1)
-    lo, hi = min(0.0, *changes), max(0.0, *changes)
+    span = max((abs(c) for c in changes), default=0.0)
+    span = max(span, 0.1)
+    lo, hi = min([0.0, *changes]), max([0.0, *changes])
     return (lo - 1.6 * span if lo < 0 else -0.15 * span), (hi + 1.6 * span if hi > 0 else 0.15 * span)
 
 
@@ -120,6 +121,8 @@ def plot_e5(variants: dict, path: Path) -> None:
     plt = pyplot()
     base = variants["full"]["scores"]["exact"]["micro"]["f1"]
     names = [v for v in E5_LABELS if v in variants][::-1]
+    if not names:
+        sys.exit("e5_crf_dev.json holds only the full variant: run 08_ablation_e5.py with the variants to plot")
     changes = [100 * (variants[v]["scores"]["exact"]["micro"]["f1"] - base) for v in names]
     fig, ax = plt.subplots(figsize=(6.2, 2.3))
     ax.axvline(0, color=MUTED, linewidth=1)
@@ -141,12 +144,13 @@ def plot_e5(variants: dict, path: Path) -> None:
 
 def main() -> None:
     seeds = load("eval_dl_test")["config"]["seeds"]
+    n = len(seeds)
     write_table(summary_rows(load("eval_ml_test")["metrics"], [load(f"eval_dl_test_{s}")["metrics"] for s in seeds]),
                 TABLES / "test_summary", "Test results of both systems. S1: span + aspect; S2: polarity on gold spans; "
-                "triple: end-to-end pipeline. SYS-DL: mean ± std over 3 seeds")
+                f"triple: end-to-end pipeline. SYS-DL: mean ± std over {n} seeds")
     scores = aspect_scores()
     write_table(aspect_rows(scores), TABLES / "test_aspect_f1",
-                "Stage-1 exact F1 per aspect on test: SYS-ML, SYS-DL (mean ± std over 3 seeds) and the paper's Table 4")
+                f"Stage-1 exact F1 per aspect on test: SYS-ML, SYS-DL (mean ± std over {n} seeds) and the paper's Table 4")
     plot_aspects(scores, FIGURES / "test_aspect_f1.pdf")
     plot_e5(load("e5_crf_dev")["metrics"]["variants"], FIGURES / "dev_e5_ablation.pdf")
     print("wrote reports/figures/{test_aspect_f1,dev_e5_ablation}.pdf and reports/tables/test_{summary,aspect_f1}.{csv,tex}")

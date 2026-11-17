@@ -108,6 +108,23 @@ def validate_record(rec: dict, rec_id: str, counts: Counter, log: list[dict]) ->
     return {"id": rec_id, "text": text, "labels": cleaned}
 
 
+def mid_word_spans_by_form(records: list[dict], forms: tuple[str, ...] = ("raw", "NFC", "NFD")) -> dict[str, int]:
+    """Spans with an edge inside a word (Q-3) when the offsets are read against each Unicode form of the text (Q-4).
+
+    Offsets are never moved, only the text is normalised, so the form with the fewest is the one they were made on.
+    """
+    out = {}
+    for form in forms:
+        texts = [r.get("text") for r in records]
+        if form != "raw":
+            texts = [unicodedata.normalize(form, t) if isinstance(t, str) else t for t in texts]
+        counts = Counter()
+        for idx, (rec, text) in enumerate(zip(records, texts)):
+            validate_record({**rec, "text": text}, str(idx), counts, [])
+        out[form] = counts["spans_mid_word"]
+    return out
+
+
 def describe(records: list[dict]) -> dict:
     """Dataset statistics of spec §3.3, computed on the raw records (labels clipped to the text)."""
     spans = [(r["text"], s, min(e, len(r["text"])), lab) for r in records for s, e, lab in r["labels"]]
