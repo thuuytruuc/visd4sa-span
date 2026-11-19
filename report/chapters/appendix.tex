@@ -30,7 +30,17 @@ took a whole week} (SER\&ACC).}
 \label{fig:demo}
 \end{figure}
 
-\section{Further Tables}
+\section{Further Tables and Figures}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{test_ml_confusion_aspect.pdf}\\ SYS-ML (CRF)\\[2mm]
+\includegraphics[width=0.7\linewidth]{test_dl_seed42_confusion_aspect.pdf}\\ SYS-DL (PhoBERT, seed 42)
+\caption{Step-1 aspect confusion matrices on test; rows are gold. Spans are paired one to one by overlap; NO\_SPAN
+holds gold spans with no overlapping prediction (row) and predictions with no overlapping gold span (column).}
+\label{fig:aspect_confusion}
+\end{figure}
+
 \gen{dev_ml_e6_class_weight}
 \gen{dev_ml_e7_triple}
 \gen{dev_dl_e7_triple}

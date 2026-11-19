@@ -1464,5 +1464,17 @@
         "len": 88
       }
     ]
+  },
+  "duplicates": {
+    "within": {
+      "train": 4,
+      "dev": 0,
+      "test": 0
+    },
+    "shared": {
+      "train/dev": 1,
+      "train/test": 2,
+      "dev/test": 0
+    }
   }
 }

@@ -6,7 +6,10 @@
 PhoBERT's 59.32 $\pm$ 0.40 is within its seed spread of the CRF's 59.06. They err differently: the CRF is more
 precise (62.8 vs 55.3), PhoBERT finds more spans (recall 64.0 vs 55.8). PhoBERT is clearly ahead only on partial
 macro-F1 (81.3 vs 78.1), that is on the rarer aspects once boundaries are forgiven. Partial F1 is about 23 points
-above exact F1 for both: locating an opinion is much easier than matching its exact extent.
+above exact F1 for both: locating an opinion is much easier than matching its exact extent. Token accuracy on the
+gold-cut dev tokens is 73.4 for the CRF and 79.0 $\pm$ 0.4 for PhoBERT; we report it because the course asks for
+accuracy, but do not compare on it, since it scores each token separately and does not show whether a whole span
+is found exactly.
 
 \gen{dev_e1_stage1}
 
@@ -78,3 +81,10 @@ NEUTRAL is the weak class, and it is mostly confused with POSITIVE; PhoBERT reco
 \caption{Step-2 confusion matrices on test, gold spans; rows are gold, colour is the row-normalised share.}
 \label{fig:confusion}
 \end{figure}
+
+\paragraph{Aspect confusions.} Figure~\ref{fig:aspect_confusion} in the appendix shows step~1 on test, pairing gold and predicted
+spans that overlap, with an extra row and column for spans that have no partner. Once two spans overlap, the aspect
+almost always agrees (95\% of pairs for both systems). The most frequent swaps are FEATURES and PERFORMANCE
+(42 pairs for the CRF, 66 for PhoBERT seed 42) and GENERAL with PERFORMANCE or PRICE. The no-span cells show the
+systems' different errors again: the CRF leaves 1{,}154 gold spans unmatched against PhoBERT's 363, and PhoBERT
+predicts 1{,}670 spans with no gold partner against the CRF's 490.

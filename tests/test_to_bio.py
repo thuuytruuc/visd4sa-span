@@ -96,3 +96,12 @@ def test_mid_word_spans_by_form_reads_offsets_against_each_form():
     assert counts["raw"] == 0 and counts["NFD"] == 0
     assert counts["NFC"] == 1  # NFC shortens "khỏe": the second span's start lands inside "pin"
     assert records[0]["text"] == text  # the records are not changed
+
+
+def test_duplicate_texts_counts_repeats_and_cross_split_overlap():
+    from src.data.validate import duplicate_texts
+
+    splits = {"train": [{"text": "a"}, {"text": "a"}, {"text": "a"}, {"text": "b"}],
+              "dev": [{"text": "b"}, {"text": "c"}], "test": [{"text": "a"}, {"text": "d"}]}
+    assert duplicate_texts(splits) == {"within": {"train": 2, "dev": 0, "test": 0},
+                                       "shared": {"train/dev": 1, "train/test": 1, "dev/test": 0}}

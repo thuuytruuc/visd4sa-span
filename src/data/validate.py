@@ -157,6 +157,19 @@ def describe(records: list[dict]) -> dict:
     }
 
 
+def duplicate_texts(splits: dict[str, list[dict]]) -> dict:
+    """Identical comment texts (exact string match) within each split and shared between splits (spec §7.4).
+
+    `within`: copies beyond the first of a repeated text. `shared`: distinct texts found in both splits."""
+    texts = {name: Counter(r.get("text") for r in records) for name, records in splits.items()}
+    names = list(splits)
+    return {
+        "within": {name: sum(n - 1 for n in c.values()) for name, c in texts.items()},
+        "shared": {f"{a}/{b}": len(texts[a].keys() & texts[b].keys())
+                   for i, a in enumerate(names) for b in names[i + 1:]},
+    }
+
+
 def validate_split(records: list[dict], split: str) -> tuple[list[dict], dict, list[dict]]:
     """Clean one split. Returns (cleaned records, counters, per-issue log)."""
     counts, log, cleaned = Counter(), [], []

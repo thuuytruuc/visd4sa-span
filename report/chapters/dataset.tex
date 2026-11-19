@@ -37,9 +37,10 @@ Span edge inside a word & 1{,}024 spans (2.9\%), 1{,}173 edges & by cause, in th
 Mixed Unicode forms & 331 comments (3.0\%) & label on raw text, then NFC (P1) \\
 Unsorted span lists & 687 comments & sort by start \\
 Comments without spans & 225 & kept, all \texttt{O} \\
+Repeated comment texts & 4 extra copies in train; 1 text also in dev, 2 also in test & kept: official split \\
 Length vs PhoBERT's 256 & longest 205 whitespace tokens & no comment truncated \\
 \bottomrule
 \end{tabularx}
-\caption{Data audit (all splits). Every count is produced by \texttt{01\_validate.py} and \texttt{02\_to\_bio.py}.}
+\caption{Data audit (all splits). Every count is produced by \texttt{01\_validate.py} and \texttt{02\_to\_bio.py}; repeated texts are exact string matches.}
 \label{tab:audit}
 \end{table}

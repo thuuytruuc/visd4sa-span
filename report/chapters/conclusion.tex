@@ -8,7 +8,8 @@ misses spans where PhoBERT adds spurious ones.
 
 \paragraph{Limitations.} The data covers one product domain and was collected in 2021; teencode and abbreviations
 are not normalised; labels are sparse (STORAGE has 34 test spans, so its scores are unstable); our gold spans include
-small offset fixes, so comparison with the paper is indicative; SYS-DL's test run was on CPU in full precision while
+small offset fixes, so comparison with the paper is indicative; we keep the official split although one dev and two
+test comments also appear verbatim in train; SYS-DL's test run was on CPU in full precision while
 its dev runs used a GPU in half precision; step~1 PhoBERT peaked at its last epoch and may be undertrained; there is no significance test, only seed spread.
 \paragraph{Future work.} A boundary-aware span model, a CRF output layer for PhoBERT, teencode normalisation, and a
 one-step 30-label model as a further baseline.
