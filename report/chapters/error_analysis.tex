@@ -12,10 +12,10 @@ adding E-ANN for suspected gold errors.
 
 \gen{dev_error_manual}
 
-The hand labels (Table~\ref{tab:dev_error_manual}) agree with the automatic type for 90 of the 100 sampled errors.
-All ten changes are E-ANN, errors where the gold annotation looks wrong: two for SYS-ML and eight for SYS-DL. Otherwise
+The hand labels (Table~\ref{tab:dev_error_manual}) agree with the automatic type for 96 of the 100 sampled errors.
+All four changes are E-ANN, errors where the gold annotation looks wrong: one for SYS-ML and three for SYS-DL. Otherwise
 the samples follow the full counts: boundaries first for both systems, then missed spans for the CRF (11 of 50) and
-extra spans for PhoBERT (14). No sampled error was caused by tokenization.
+extra spans for PhoBERT (19). No sampled error was caused by tokenization.
 
 \paragraph{Boundaries dominate both systems.} Boundary errors are the largest type for both: 40\% of SYS-ML's
 1{,}950 dev errors and 42\% of SYS-DL's 2{,}114. Wrong aspects are rare for both (8\%). Many boundary errors are
@@ -31,10 +31,13 @@ and recall suggested. A third of SYS-ML's errors are missed spans (636), often s
 \vi{Pin bị phồng}{the battery is swollen}, \vi{xài rất bền}{very durable in use},
 \vi{GB cũng nhiều}{plenty of GB} (STORAGE, with 93 training spans). SYS-DL misses only 192 spans but predicts 762
 extra ones (36\% of its errors). Some are fragments that are not opinions, such as \textit{đặc biệt}
-(`especially') or \textit{Mua} (`buy'); others are clear opinions with no gold span, such as
-\vi{màn hình bị ám vàng}{the screen has a yellow tint} or \vi{đt bị cong}{the phone is bent}, which are missing
-annotations (E-ANN). In the sample, 7 of the 21 errors the automatic typing calls E-FP for PhoBERT are of this kind, so
-its precision is likely somewhat understated. One more PhoBERT ``polarity error'' is a gold error:
+(`especially') or \textit{Mua} (`buy'). More often they come from PhoBERT splitting one gold span into pieces: in the
+sample, 11 of its 19 extra spans overlap a gold span that is matched to another piece, as with
+\vi{Máy đánh liên quân rất tệ}{the phone plays Liên Quân very badly}, the start of a gold span the CRF gets exactly.
+Only two are opinions without a gold span of their own, and both repeat an opinion the gold marks once earlier or later in the
+comment: \vi{màn hình bị ám vàng}{the screen has a yellow tint} and \vi{đt bị cong}{the phone is bent}. The gold
+marks such repeats in some comments and not in others, so we label both E-ANN; that is too few to change PhoBERT's
+precision much. One more PhoBERT ``polarity error'' is a gold error:
 \vi{Camera của máy chụp ảnh tốt, ko bị nhòe}{the camera takes good photos, not blurry} is labelled NEGATIVE.
 
 \paragraph{Polarity errors} are fewer for PhoBERT (82 against 128) and come from negation, hedging and context:

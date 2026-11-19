@@ -1,15 +1,15 @@
 {
   "name": "errors_manual_dev",
-  "time": "2026-11-17T04:13:14+00:00",
-  "commit": "00e8e1cd4a784384c85f871e89b7bc9da6c1f097",
+  "time": "2026-11-19T02:06:06+00:00",
+  "commit": "7c96dc1296d3637b4d06d1d9f955f832dbf358c5",
   "config": {
     "ml": {
       "sample": "reports/errors/dev_errors_ml.csv",
-      "sample_sha256": "bb32e32042eada5a93d4d8e8b1d1cdc80bd638f55b8790ebbd86bf78b38cc952"
+      "sample_sha256": "f1d42dbeef73d9b35dc69daa15e696ed0498058fcf810405080bfa3dedca06b2"
     },
     "dl": {
       "sample": "reports/errors/dev_errors_dl_42.csv",
-      "sample_sha256": "fcb4852004da5dee59a839348a55ffd5f9739fb7a0c1afa6a9036b1f3106faf8"
+      "sample_sha256": "d14ff2718661e6ef65368cf72203bd3b8dd173dcc2055ca7f62f46afa3d56665"
     }
   },
   "metrics": {
@@ -19,11 +19,11 @@
         "E-ASP": 1,
         "E-POL": 7,
         "E-MISS": 11,
-        "E-FP": 3,
+        "E-FP": 4,
         "E-TOK": 0,
-        "E-ANN": 2
+        "E-ANN": 1
       },
-      "changed_from_suggested": 2
+      "changed_from_suggested": 1
     },
     "dl": {
       "types": {
@@ -31,11 +31,11 @@
         "E-ASP": 2,
         "E-POL": 0,
         "E-MISS": 3,
-        "E-FP": 14,
+        "E-FP": 19,
         "E-TOK": 0,
-        "E-ANN": 8
+        "E-ANN": 3
       },
-      "changed_from_suggested": 8
+      "changed_from_suggested": 3
     }
   }
 }
