@@ -42,8 +42,15 @@ def test_summary_rows_give_ml_values_dl_mean_std_and_the_paper(figures):
         return {"stage1": {"exact": side, "partial": side}, "stage2_oracle": {"accuracy": f1, "macro_f1": f1},
                 "triple_pipeline": {"exact": side}}
     ml, dl, paper = figures.summary_rows(metrics(0.5), [metrics(0.6), metrics(0.7), metrics(0.8)])
-    assert ml["S1 exact micro F1"] == 0.5 and dl["S2 macro F1"] == "70.00 ± 10.00"
-    assert (paper["S1 exact micro F1"], paper["triple exact macro F1"]) == (0.6589, 0.4570) and "S2 accuracy" not in paper
+    assert ml["step 1 exact micro F1"] == 0.5 and dl["step 2 macro F1"] == "70.00 ± 10.00"
+    assert (paper["step 1 exact micro F1"], paper["triple exact macro F1"]) == (0.6589, 0.4570)
+    assert "step 2 accuracy" not in paper
+
+
+def test_transpose_gives_one_row_per_metric(figures):
+    rows = [{"system": "A", "x": 1, "y": 2}, {"system": "B", "x": 3}]
+    assert figures.transpose(rows, "system", "metric") == [{"metric": "x", "A": 1, "B": 3},
+                                                          {"metric": "y", "A": 2, "B": ""}]
 
 
 def test_e5_axis_keeps_every_change_and_label_room(figures):
