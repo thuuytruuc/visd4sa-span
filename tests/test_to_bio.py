@@ -83,3 +83,25 @@ def test_roundtrip_on_full_split(split):
         if bio_to_spans(tokens, spans_to_bio(tokens, spans)) != gold:
             bad.append(rec["id"])
     assert not bad, bad[:10]
+
+
+def test_mid_word_spans_by_form_reads_offsets_against_each_form():
+    from src.data.validate import mid_word_spans_by_form
+    import unicodedata
+
+    text = unicodedata.normalize("NFD", "khỏe pin")  # offsets made on this decomposed text
+    end = text.index(" ")
+    records = [{"text": text, "labels": [[0, end, "GENERAL#POSITIVE"], [end + 1, len(text), "BATTERY#POSITIVE"]]}]
+    counts = mid_word_spans_by_form(records)
+    assert counts["raw"] == 0 and counts["NFD"] == 0
+    assert counts["NFC"] == 1  # NFC shortens "khỏe": the second span's start lands inside "pin"
+    assert records[0]["text"] == text  # the records are not changed
+
+
+def test_duplicate_texts_counts_repeats_and_cross_split_overlap():
+    from src.data.validate import duplicate_texts
+
+    splits = {"train": [{"text": "a"}, {"text": "a"}, {"text": "a"}, {"text": "b"}],
+              "dev": [{"text": "b"}, {"text": "c"}], "test": [{"text": "a"}, {"text": "d"}]}
+    assert duplicate_texts(splits) == {"within": {"train": 2, "dev": 0, "test": 0},
+                                       "shared": {"train/dev": 1, "train/test": 1, "dev/test": 0}}

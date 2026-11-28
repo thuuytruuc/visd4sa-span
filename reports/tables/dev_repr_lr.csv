@@ -1,0 +1,5 @@
+representation,features,C,accuracy,macro F1,NEUTRAL F1
+BoW n-grams (binary) + LR,79231,1,90.73,81.27,60.62
+TF-IDF n-grams (R2) + LR,79231,10,91.04,81.54,60.74
+"frozen PhoBERT, mean-pooled (R3) + LR",778,0.1,88.92,78.63,56.56
+"fine-tuned PhoBERT (E2, not LR)",,,94.98 ± 0.26,89.24 ± 1.08,75.90 ± 3.20

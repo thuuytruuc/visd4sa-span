@@ -8,6 +8,12 @@ PAPER = {
     "aspect": {"micro_p": 0.6496, "micro_r": 0.6685, "micro_f1": 0.6589, "macro_f1": 0.6276},
     "aspect_polarity": {"micro_p": 0.6178, "micro_r": 0.6299, "micro_f1": 0.6238, "macro_f1": 0.4570},
 }
+# The paper's Table 4, "Result per class for only aspect label" (test, exact). The paper does not say which
+# model it comes from; its F1 mean (63.06) is not the 62.76 macro F1 of the best aspect model above.
+PAPER_ASPECT_F1 = {
+    "BATTERY": 0.7229, "CAMERA": 0.7643, "DESIGN": 0.6937, "FEATURES": 0.5905, "GENERAL": 0.6676,
+    "PERFORMANCE": 0.6274, "PRICE": 0.4735, "SCREEN": 0.6723, "SER&ACC": 0.6346, "STORAGE": 0.4590,
+}
 
 
 def percent(value: float) -> str:
@@ -52,13 +58,28 @@ def write_table(rows: Sequence[dict], stem: str | Path, caption: str = "") -> No
     stem.with_suffix(".tex").write_text("\n".join(lines), encoding="utf-8")
 
 
-def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path: str | Path, title: str = "") -> None:
-    """Row-normalized heatmap with raw counts in the cells; rows are gold, columns predicted."""
+def pyplot():
+    """matplotlib.pyplot on the non-interactive Agg backend: figures are only ever written to files."""
     import matplotlib
 
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
+
+    return plt
+
+
+def save_figure(fig, path: str | Path) -> None:
+    """Write `fig` to `path` and close it; no timestamp in the file, so reruns give identical bytes."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(path, metadata={"CreationDate": None})
+    pyplot().close(fig)
+
+
+def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path: str | Path, title: str = "") -> None:
+    """Row-normalized heatmap with raw counts in the cells; rows are gold, columns predicted."""
     import numpy as np
+
+    plt = pyplot()
 
     m = np.asarray(matrix, dtype=float)
     norm = m / np.maximum(m.sum(axis=1, keepdims=True), 1)
@@ -77,6 +98,4 @@ def plot_confusion(labels: Sequence[str], matrix: Sequence[Sequence[int]], path:
     if title:
         ax.set_title(title)
     fig.tight_layout()
-    Path(path).parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, metadata={"CreationDate": None})  # no timestamp, so reruns give identical bytes
-    plt.close(fig)
+    save_figure(fig, path)

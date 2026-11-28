@@ -1,0 +1,31 @@
+{
+  "name": "errors_dl_dev_42",
+  "time": "2026-11-16T15:26:36+00:00",
+  "commit": "770c435b9670487a6b2e028924242efc7fc7b119",
+  "config": {
+    "system": "dl",
+    "predictions": "checkpoints/predictions/dl_dev_42.jsonl",
+    "predictions_sha256": "21a5897e96fedb2e1a2ff7ea4127bb9386f7a03557bfb25a4d336d2cca59342b",
+    "recorded_in": "eval_dl_dev_42.json",
+    "sample_n": 50,
+    "sample_seed": 42
+  },
+  "metrics": {
+    "errors": 2114,
+    "suggested_types": {
+      "E-BND": 880,
+      "E-ASP": 168,
+      "E-POL": 82,
+      "E-MISS": 192,
+      "E-FP": 762,
+      "E-TOK": 30
+    },
+    "sample_suggested_types": {
+      "E-FP": 21,
+      "E-BND": 23,
+      "E-MISS": 3,
+      "E-POL": 1,
+      "E-ASP": 2
+    }
+  }
+}

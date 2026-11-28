@@ -1,0 +1,31 @@
+{
+  "name": "errors_ml_dev",
+  "time": "2026-11-16T02:37:13+00:00",
+  "commit": "d96a79969ea9acb5dfccc8391f59297a62bceec5",
+  "config": {
+    "system": "ml",
+    "predictions": "checkpoints/predictions/ml_dev.jsonl",
+    "predictions_sha256": "ef4e408672a01e1ec99c9a7dfcbe42d03e1e0f0875a0036d6138388b5b7798fd",
+    "recorded_in": "eval_ml_dev.json",
+    "sample_n": 50,
+    "sample_seed": 42
+  },
+  "metrics": {
+    "errors": 1950,
+    "suggested_types": {
+      "E-BND": 781,
+      "E-ASP": 152,
+      "E-POL": 128,
+      "E-MISS": 636,
+      "E-FP": 238,
+      "E-TOK": 15
+    },
+    "sample_suggested_types": {
+      "E-BND": 26,
+      "E-FP": 5,
+      "E-MISS": 11,
+      "E-POL": 7,
+      "E-ASP": 1
+    }
+  }
+}

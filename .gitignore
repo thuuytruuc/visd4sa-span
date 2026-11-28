@@ -13,6 +13,7 @@ checkpoints/
 
 # Generated reports that quote dataset text (spec §3.1: no data in the repo)
 reports/bio_conversion.json
+reports/errors/*.csv
 
 # --limit debug runs: never reported
 reports/results/*_debug.json
@@ -51,3 +52,6 @@ report/*.fdb_latexmk
 .DS_Store
 .vscode/
 .idea/
+
+# Report bundle for Overleaf (rebuilt on demand)
+overleaf_upload.zip

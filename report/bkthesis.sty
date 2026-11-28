@@ -1,0 +1,182 @@
+% this package is designed by: thanhhungqb@gmail.com
+% more infor mation and update: https://github.com/HungTVo/thesis-template
+%
+% this package also use code from: 
+%	http://tex.stackexchange.com/questions/51483/how-to-write-abstract-and-acknowledgement-in-book-format
+% thank for Fredrik M. Kirkemo to gave a useful code
+
+\ProvidesPackage{bkthesis}
+
+\RequirePackage{graphicx}
+\RequirePackage{geometry}
+\RequirePackage{layout}
+\usepackage{xcolor}
+\usepackage{titlesec}
+
+\usepackage{tikz}
+\usetikzlibrary{calc}
+\usepackage{indentfirst}
+
+% \usepackage{geometry}
+\def\thesislayout{	% A4: 210 × 297
+	\geometry{
+		a4paper,
+		total={160mm,247mm},  % fix over page
+		left=30mm,
+		top=20mm,
+	}
+}
+
+\newcommand{\@sdeptname}{FACULTY OF COMPUTER SCIENCE \& ENGINEERING}
+\newcommand{\csdeptname}[1]{\renewcommand{\@sdeptname}{#1}}
+
+\newcommand{\@tname}{PROJECT TITLE}
+\newcommand{\ctname}[1]{\renewcommand{\@tname}{#1}}
+
+\newcommand{\@stuname}{Student names}
+\newcommand{\cstuname}[1]{\renewcommand{\@stuname}{#1}}
+
+\newcommand{\@sSupervise}{Lecturer name}
+\newcommand{\csSupervise}[1]{\renewcommand{\@sSupervise}{#1}}
+
+\newcommand{\@ttime}{\today}
+\newcommand{\cttime}[1]{\renewcommand{\@ttime}{#1}}
+
+\newcommand{\@rname}{REPORT} % report name
+\newcommand{\crname}[1]{\renewcommand{\@rname}{#1}}
+
+
+\def\coverpage{%
+\pagestyle{empty}
+\begin{tikzpicture}[remember picture, overlay]
+\draw [line width=1pt]
+    ($ (current page.north west) + (3.0cm,-2.0cm) $)
+    rectangle
+    ($ (current page.south east) + (-1.5cm,1.5cm) $);
+\draw [line width=3pt]
+    ($ (current page.north west) + (3.15cm,-2.15cm) $)
+    rectangle
+    ($ (current page.south east) + (-1.65cm,1.65cm) $);
+\end{tikzpicture}
+
+\begin{center}
+{\fontsize{14}{20}\selectfont
+\textbf{VIETNAM NATIONAL UNIVERSITY, HO CHI MINH CITY}\\
+\textbf{HO CHI MINH CITY UNIVERSITY OF TECHNOLOGY}\\
+\textbf{\@sdeptname}\par}
+\vspace{2pt}
+\textbf{-----------------------------------------}\\[0.6cm]
+\includegraphics[scale=0.26]{LogoBK.png}\\[0.7cm]
+{\fontsize{16}{23}\selectfont \textbf{\@rname}\par}
+\vspace{0.6cm}
+\rule{0.9\textwidth}{0.5pt}\\[0.5cm]
+{\fontsize{20}{28}\selectfont \textbf{\parbox[c]{0.9\textwidth}{\centering \@tname}}\par}
+\vspace{0.4cm}
+\rule{0.9\textwidth}{0.5pt}
+\end{center}
+
+\vspace{0.6cm}
+
+\begin{center}
+{\fontsize{13}{19}\selectfont
+\renewcommand{\arraystretch}{1.6}%
+\begin{tabular}{@{}l l@{}}
+\textbf{Faculty:}  & Computer Science and Engineering \\
+\textbf{Lecturer:} & \@sSupervise \\
+\end{tabular}\par}
+
+\vspace{0.5cm}
+{\fontsize{15}{18}\selectfont ---o0o---\par}
+\vspace{0.5cm}
+
+{\fontsize{13}{19}\selectfont
+\renewcommand{\arraystretch}{1.6}%
+\@stuname\par}
+\end{center}
+
+\vfill
+\begin{center}
+{\fontsize{14}{18}\selectfont Ho Chi Minh City, \@ttime\par}
+\end{center}
+\vspace*{0.2cm}
+\clearpage
+}
+
+\def\makeprintversion{}
+
+%% Remember to load babel before loading this package or define the command \abstractname!
+\makeatletter
+\newenvironment{abstract}{
+  \titlepage \null
+  \@beginparpenalty\@lowpenalty
+  \begin{center}
+	\bfseries Abstract
+	\@endparpenalty\@M~
+  \end{center}}
+ {\par\vfil\null\endtitlepage}
+\makeatother
+
+\makeatletter
+\newenvironment{acknowledgments}{
+	\titlepage \null
+	\small
+	\begin{center}
+	  {\bfseries Acknowledgments\vspace{-.5em}\vspace{\z@}}~
+	\end{center}
+	\quotation
+  }{}
+\makeatother
+
+% Declaration
+\makeatletter
+\newenvironment{declaration}{
+	\titlepage \null
+	\small
+	\begin{center}
+	  {\bfseries Declaration\vspace{-.5em}\vspace{\z@}}
+	\end{center}
+	\quotation
+  }{}
+\makeatother	  
+
+% \renewcommand\lstlistingname{Algorithm}
+% \renewcommand\lstlistlistingname{Algorithms}
+
+\setcounter{secnumdepth}{4}
+\setcounter{tocdepth}{4}
+
+%\renewcommand{\section}{\@startsection
+%{section}%                   % the name
+%{1}%                         % the level
+%{0mm}%                       % the indent
+%{-\baselineskip}%            % the before skip
+%{0.3\baselineskip}%          % the after skip
+%{\fontsize{16pt}{16pt}\large\bfseries}} % the style
+%
+% Redefining the chapter heading styles
+%\titleformat{\chapter}[display]
+%  {\Huge}{\chaptertitlename \thechapter}{16pt}{\Huge}
+%\titleformat{\section}
+%  {\normalfont\sffamily\Large\bfseries\color{black}}
+%  {\thesection}{16pt}{}
+%  
+%\def\@makechapterhead#1{%
+%  \vspace*{0\p@}%
+%  {\parindent \z@ 
+%        \raggedright
+%        \reset@font\fontsize{18pt}{18pt}\bfseries
+%        {Chapter \thechapter{} \\~\\ #1 \\~\\}   % #1 is the chapter title
+%        \par\nobreak
+%    \vskip 0\p@
+%  }}
+%\def\@makeschapterhead#1{%
+%  \vspace*{0\p@}%
+%  {\parindent \z@ 
+%        \raggedright
+%        \reset@font\fontsize{18pt}{18pt}\bfseries
+%        {#1}%\qquad\hphantom{\thechapter{}}\  \quad #1}
+%        \par\nobreak
+%    \vskip 0\p@
+%  }}
+  
+

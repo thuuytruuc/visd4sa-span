@@ -1,0 +1,58 @@
+\section{Error Analysis}\label{sec:error_analysis}
+
+Following the protocol fixed before the test run, we analyse \emph{dev} errors only, so that the analysis cannot
+feed back into the models. Every end-to-end error of the pipeline is assigned one type by matching predicted to gold
+spans in order: same boundaries but a wrong polarity (E-POL) or aspect (E-ASP); overlapping with the same aspect but
+other boundaries (E-BND); overlapping with another aspect and other boundaries (E-ASP); then unmatched gold (E-MISS)
+and unmatched predictions (E-FP). A boundary error whose gold edge falls inside a token or word is E-TOK, since no
+tagger over those units could get it right. We then sampled 50 errors per system (seed 42) to label by hand,
+adding E-ANN for suspected gold errors.
+
+\gen{dev_error_types}
+
+\gen{dev_error_manual}
+
+The hand labels (Table~\ref{tab:dev_error_manual}) agree with the automatic type for 96 of the 100 sampled errors.
+All four changes are E-ANN, errors where the gold annotation looks wrong: one for SYS-ML and three for SYS-DL. Otherwise
+the samples follow the full counts: boundaries first for both systems, then missed spans for the CRF (11 of 50) and
+extra spans for PhoBERT (19). No sampled error was caused by tokenization.
+
+\paragraph{Boundaries dominate both systems.} Boundary errors are the largest type for both: 40\% of SYS-ML's
+1{,}950 dev errors and 42\% of SYS-DL's 2{,}114. Wrong aspects are rare for both (8\%). Many boundary errors are
+disagreements about how much context a span includes rather than wrong opinions:
+\vi{Máy hay đơ,loạn cảm ứng hay bị giật lag\ldots}{the phone often freezes, the touch screen goes haywire and lags\ldots}
+is one gold span, of which the CRF predicts only \vi{Máy hay đơ}{often freezes}; for
+\vi{Nói chung quá hoàn hảo cho sản phẩm với mức giá tầm trung này}{all in all perfect for a mid-range product},
+PhoBERT stops at \textit{sản phẩm} (`product'). Gold spans themselves appear to vary on this point, which would cap
+exact F1 and likely contributes to the 23-point gap to partial F1.
+
+\paragraph{The CRF misses, PhoBERT over-predicts.} The systems differ in the rest of their errors, as their precision
+and recall suggested. A third of SYS-ML's errors are missed spans (636), often short or idiomatic ones:
+\vi{Pin bị phồng}{the battery is swollen}, \vi{xài rất bền}{very durable in use},
+\vi{GB cũng nhiều}{plenty of GB} (STORAGE, with 93 training spans). SYS-DL misses only 192 spans but predicts 762
+extra ones (36\% of its errors). Some are fragments that are not opinions, such as \textit{đặc biệt}
+(`especially') or \textit{Mua} (`buy'). More often they come from PhoBERT splitting one gold span into pieces: in the
+sample, 11 of its 19 extra spans overlap a gold span that is matched to another piece, as with
+\vi{Máy đánh liên quân rất tệ}{the phone plays Liên Quân very badly}, the start of a gold span the CRF gets exactly.
+Only two are opinions without a gold span of their own, and both repeat an opinion the gold marks once earlier or later in the
+comment: \vi{màn hình bị ám vàng}{the screen has a yellow tint} and \vi{đt bị cong}{the phone is bent}. The gold
+marks such repeats in some comments and not in others, so we label both E-ANN; that is too few to change PhoBERT's
+precision much. One more PhoBERT ``polarity error'' is a gold error:
+\vi{Camera của máy chụp ảnh tốt, ko bị nhòe}{the camera takes good photos, not blurry} is labelled NEGATIVE.
+
+\paragraph{Polarity errors} are fewer for PhoBERT (82 against 128) and come from negation, hedging and context:
+\vi{sạc pin nhanh và ko tốn pin}{charges fast and does not drain the battery} and
+\vi{Chơi game ổn không thể gọi là mượt}{gaming is OK but cannot be called smooth} are both read with the wrong sign by
+the LR, the first likely because \textit{tốn pin} (`drains the battery') is negative on its own, the second because
+\textit{ổn} (`OK') is positive on its own. Bag-of-n-gram features cannot see such scope; PhoBERT's better NEUTRAL and
+overall polarity scores are consistent with context helping here.
+
+\paragraph{Aspects and tokenization.} Aspect errors are mostly genuinely ambiguous: in
+\vi{Vân tay thì đặt ngoài trướt}{the fingerprint sensor is on the front}, gold says DESIGN (its placement) and the CRF
+says FEATURES (the sensor); in \vi{Màn hình thì lúc ăn lúc hok}{the screen sometimes responds, sometimes not}, gold
+says FEATURES (touch) and PhoBERT says SCREEN. Tokenization causes few errors: 15 for the CRF, whose syllables P2
+keeps aligned with span edges, and 30 for PhoBERT, whose words occasionally straddle one.
+
+\paragraph{Improvements.} The analysis points at boundaries and, for PhoBERT, at spurious short spans: a span-level
+model, a CRF layer on top of PhoBERT to enforce consistent BIO structure, or a minimum span length may help more than a
+stronger step-2 classifier; a clearer annotation guideline on span extent would help most.

@@ -1,0 +1,57 @@
+\section{Task Allocation}
+Each task had one lead; the other member reviewed the code and results, and design decisions and the final report
+were made together. The workload was split equally. Contribution is each member's share of the full group workload,
+so 100\% each means both did the full share (individual score = group score $\times$ contribution).
+
+\begin{center}
+\begin{tabularx}{\linewidth}{lX}
+\toprule
+Lead & Tasks \\
+\midrule
+Trần Thụy Thủy Trúc (2353259) & Data download and quality audit; Unicode normalisation (P1) and offset cleaning (P3);
+CRF features (R1) and step-1 CRF with its grid search; preprocessing ablation (E5); PhoBERT step-1 tagger on three
+seeds; error analysis and hand labelling; report Sections 1--4 and 7 \\
+\addlinespace
+Phạm Nhật Nam (2352785) & Tokenization with the glued-word split (P2) and word segmentation (P4); BIO conversion;
+TF-IDF (R2) and logistic regression with class weights (E6); PhoBERT step-2 classifier on three seeds; evaluation
+pipeline, frozen test run and representation comparison; web demo; report Sections 5, 6 and 8 \\
+\midrule
+\textbf{Contribution} & Trần Thụy Thủy Trúc 100\%, Phạm Nhật Nam 100\% \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\section{Web Demo}
+The demo (\texttt{app/streamlit\_app.py}) runs locally with \texttt{streamlit run app/streamlit\_app.py}. It loads
+each system once, highlights predicted spans coloured by polarity with an aspect tag, and lists aspect, polarity and
+excerpt with the inference time; both systems can be shown side by side (Figure~\ref{fig:demo}). SYS-DL runs the
+seed-42 checkpoints on the laptop CPU, with VnCoreNLP segmenting raw input. The reviews shown were written for the
+demo; the second one contains the glued word \texttt{nhưngPin}, which P2 splits.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.9\linewidth]{demo_side_by_side.png}\\[2mm]
+\includegraphics[width=0.9\linewidth]{demo_glued_words.png}
+\caption{The demo with both systems side by side. Bottom: both systems split \texttt{nhưngPin} and start the
+BATTERY span at \textit{Pin}, and both miss the warranty complaint \vi{bảo hành thì chờ cả tuần}{warranty repair
+took a whole week} (SER\&ACC).}
+\label{fig:demo}
+\end{figure}
+
+\clearpage
+\section{Further Tables and Figures}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.7\linewidth]{test_ml_confusion_aspect.pdf}\\ SYS-ML (CRF)\\[2mm]
+\includegraphics[width=0.7\linewidth]{test_dl_seed42_confusion_aspect.pdf}\\ SYS-DL (PhoBERT, seed 42)
+\caption{Step-1 aspect confusion matrices on test; rows are gold. Spans are paired one to one by overlap; NO\_SPAN
+holds gold spans with no overlapping prediction (row) and predictions with no overlapping gold span (column).}
+\label{fig:aspect_confusion}
+\end{figure}
+
+\gen{dev_ml_e6_class_weight}
+\gen{dev_ml_e7_triple}
+\gen{dev_dl_e7_triple}
+\gen{test_dl_e7_triple}
+\gen{test_aspect_f1}

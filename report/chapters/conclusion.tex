@@ -1,0 +1,16 @@
+\section{Conclusion}\label{sec:conclusion}
+
+We built two complete systems for Vietnamese aspect-based opinion span detection. A CRF with simple features matches
+fine-tuned PhoBERT on finding spans (about 60 exact F1 on test); PhoBERT is clearly better at polarity, a gain that comes from fine-tuning (frozen PhoBERT features under a fixed
+classifier are worse than TF-IDF), and slightly
+better end to end (57.0 vs 56.5 exact triple F1). Preprocessing grounded in a data audit helps: removing any one of the three ablated steps lowers dev F1,
+most of all the glued-sentence split, though each change is under a point. Errors are dominated by span extent; the CRF
+misses spans where PhoBERT adds spurious ones.
+
+\paragraph{Limitations.} The data covers one product domain and was collected in 2021; teencode and abbreviations
+are not normalised; labels are sparse (STORAGE has 34 test spans, so its scores are unstable); our gold spans include
+small offset fixes, so comparison with the paper is indicative; we keep the official split although one dev and two
+test comments also appear verbatim in train; SYS-DL's test run was on CPU in full precision while
+its dev runs used a GPU in half precision; step~1 PhoBERT peaked at its last epoch and may be undertrained; there is no significance test, only seed spread.
+\paragraph{Future work.} A boundary-aware span model, a CRF output layer for PhoBERT, teencode normalisation, and a
+one-step 30-label model as a further baseline.

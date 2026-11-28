@@ -108,6 +108,23 @@ def validate_record(rec: dict, rec_id: str, counts: Counter, log: list[dict]) ->
     return {"id": rec_id, "text": text, "labels": cleaned}
 
 
+def mid_word_spans_by_form(records: list[dict], forms: tuple[str, ...] = ("raw", "NFC", "NFD")) -> dict[str, int]:
+    """Spans with an edge inside a word (Q-3) when the offsets are read against each Unicode form of the text (Q-4).
+
+    Offsets are never moved, only the text is normalised, so the form with the fewest is the one they were made on.
+    """
+    out = {}
+    for form in forms:
+        texts = [r.get("text") for r in records]
+        if form != "raw":
+            texts = [unicodedata.normalize(form, t) if isinstance(t, str) else t for t in texts]
+        counts = Counter()
+        for idx, (rec, text) in enumerate(zip(records, texts)):
+            validate_record({**rec, "text": text}, str(idx), counts, [])
+        out[form] = counts["spans_mid_word"]
+    return out
+
+
 def describe(records: list[dict]) -> dict:
     """Dataset statistics of spec §3.3, computed on the raw records (labels clipped to the text)."""
     spans = [(r["text"], s, min(e, len(r["text"])), lab) for r in records for s, e, lab in r["labels"]]
@@ -137,6 +154,19 @@ def describe(records: list[dict]) -> dict:
         "aspects": dict(Counter(lab.split("#")[0] for *_, lab in spans).most_common()),
         "polarities": dict(Counter(lab.split("#")[1] for *_, lab in spans).most_common()),
         "labels": dict(Counter(lab for *_, lab in spans).most_common()),
+    }
+
+
+def duplicate_texts(splits: dict[str, list[dict]]) -> dict:
+    """Identical comment texts (exact string match) within each split and shared between splits (spec §7.4).
+
+    `within`: copies beyond the first of a repeated text. `shared`: distinct texts found in both splits."""
+    texts = {name: Counter(r.get("text") for r in records) for name, records in splits.items()}
+    names = list(splits)
+    return {
+        "within": {name: sum(n - 1 for n in c.values()) for name, c in texts.items()},
+        "shared": {f"{a}/{b}": len(texts[a].keys() & texts[b].keys())
+                   for i, a in enumerate(names) for b in names[i + 1:]},
     }
 
 

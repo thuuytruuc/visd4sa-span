@@ -1,0 +1,47 @@
+\section{Dataset Description}\label{sec:data}
+
+UIT-ViSD4SA~\cite{thanh-etal-2021-span} holds reviews of phones from a Vietnamese e-commerce site, with the
+official split of 7{,}785 train, 1{,}112 dev and 2{,}225 test comments (35{,}396 spans in all).
+Each line is \texttt{\{"text": ..., "labels": [[start, end, "ASPECT\#POLARITY"], ...]\}} with character offsets
+into the raw text. The repository has no license file and asks only for citation, so we do not redistribute the
+data: a script downloads a pinned commit of the authors' repository
+(\url{https://github.com/kimkim00/UIT-ViSD4SA}) and checks its SHA-256.
+
+\paragraph{Distribution.} A comment has 3.2 spans on average (at most 11); spans are long (median 22 characters,
+up to 406) and cover 63\% of all characters. Aspects are unbalanced: GENERAL has 5{,}637 training spans and STORAGE
+only 93 (34 in test). POSITIVE makes up 62\% of spans and NEUTRAL only 6\%. Of the 30 aspect\#polarity labels,
+STORAGE\#NEUTRAL has 29 spans in the whole corpus.
+
+\paragraph{Example} (train):
+\vi{kiểu dáng thì đẹp,cầm chắc tay,nhưng loa nhỏ quá,nhân viên phục vụ rất nhiệt tình}{the design is nice, it
+feels solid in the hand, but the speaker is too quiet, the staff were very helpful} has three spans:
+\vi{kiểu dáng thì đẹp,cầm chắc tay}{nice design, solid grip} DESIGN\#POSITIVE,
+\vi{loa nhỏ quá}{speaker too quiet} FEATURES\#NEGATIVE and
+\vi{nhân viên phục vụ rất nhiệt tình}{very helpful staff} SER\&ACC\#POSITIVE.
+
+\paragraph{Quality audit.} Table~\ref{tab:audit} lists what we checked. Two findings shape the pipeline:
+offsets are only consistent with the \emph{raw} text (normalising first would leave 1{,}618 spans with an edge
+inside a word instead of 1{,}024; \texttt{inspect\_bad\_spans.py}), and most mid-word span edges come from sentences glued together, which are correct spans.
+
+\begin{table}[t]
+\centering\small
+\begin{tabularx}{\linewidth}{llX}
+\toprule
+Check & Finding & Handling \\
+\midrule
+Overlapping spans & none & one BIO tag per token \\
+Span past the text end & 122 spans, by 1--2 characters & clip \texttt{end} (P3) \\
+Span edge inside a word & 1{,}024 spans (2.9\%), 1{,}173 edges & by cause, in the three rows below \\
+\quad glued sentences (\texttt{tốt][Pin}) & 836 edges & correct: cut the token at the span edge (P2) \\
+\quad misplaced by 1--2 characters & 160 edges & snap to the nearest word edge (P3) \\
+\quad other & 177 edges & kept as annotated \\
+Mixed Unicode forms & 331 comments (3.0\%) & label on raw text, then NFC (P1) \\
+Unsorted span lists & 687 comments & sort by start \\
+Comments without spans & 225 & kept, all \texttt{O} \\
+Repeated comment texts & 4 extra copies in train; 1 text also in dev, 2 also in test & kept: official split \\
+Length vs PhoBERT's 256 & longest 248 subwords (with \texttt{<s>}, \texttt{</s>}) & no comment truncated \\
+\bottomrule
+\end{tabularx}
+\caption{Data audit (all splits). Every count is produced by \texttt{01\_validate.py} and \texttt{02\_to\_bio.py}, the length by \texttt{inspect\_lengths.py}; repeated texts are exact string matches.}
+\label{tab:audit}
+\end{table}

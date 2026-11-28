@@ -1,0 +1,11 @@
+\section{Related Work}\label{sec:related_work}
+
+Aspect-based sentiment analysis (ABSA) was standardised by the SemEval shared tasks~\cite{pontiki-etal-2014-semeval},
+which separate aspect term extraction from polarity classification.
+UIT-ViSD4SA~\cite{thanh-etal-2021-span} frames Vietnamese ABSA as \emph{span detection}: annotated spans are
+clauses or phrases rather than single aspect terms, labelled with an aspect and a polarity. The authors tag syllables
+with IOB labels and report exact-match span F1 for three settings (aspect, polarity, aspect\#polarity); their best
+model is a BiLSTM-CRF over syllable, character and XLM-R embeddings.
+Conditional random fields~\cite{lafferty-2001-crf} are the classic model for such sequence labelling with hand-crafted
+features. PhoBERT~\cite{nguyen-nguyen-2020-phobert} is a RoBERTa-style model pre-trained on word-segmented Vietnamese;
+it expects input segmented by RDRSegmenter~\cite{nguyen-etal-2018-rdrsegmenter} from VnCoreNLP~\cite{vu-etal-2018-vncorenlp}.

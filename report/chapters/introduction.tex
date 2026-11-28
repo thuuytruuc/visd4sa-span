@@ -1,0 +1,18 @@
+\section{Introduction}\label{sec:introduction}
+
+Sentence-level sentiment tells a seller that a review is negative but not \emph{what} the customer complained about.
+Aspect-based opinion spans answer that: from
+\vi{Pin trâu, camera chụp đêm rất nét. Nhưng chơi game lâu thì máy nóng}{The battery lasts, the camera is very sharp
+at night. But after long gaming the phone gets hot}
+we want \vi{Pin trâu}{battery lasts} as BATTERY\#POSITIVE, \vi{camera chụp đêm rất nét}{camera very sharp at night}
+as CAMERA\#POSITIVE and \vi{chơi game lâu thì máy nóng}{gets hot after long gaming} as PERFORMANCE\#NEGATIVE,
+with character offsets in the original text. Spans can be aggregated per aspect and quoted back verbatim.
+
+The task combines information extraction (sequence labelling) with text classification, on real, noisy user text.
+Our contributions:
+(1) a data audit of UIT-ViSD4SA and four preprocessing steps, each motivated by a measured problem (Section~\ref{sec:data});
+(2) two complete two-step systems, a traditional and a transformer one, evaluated per step and end to end with exact
+and partial matching, three seeds for PhoBERT, and a single test run after freezing all choices on dev;
+(3) an ablation of the preprocessing, an error analysis, and a local web demo.
+The code, configurations, result records and instructions to rerun every step are public at
+\url{https://github.com/thuuytruuc/visd4sa-span}.
