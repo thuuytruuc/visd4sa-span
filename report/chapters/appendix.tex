@@ -1,16 +1,22 @@
 \section{Task Allocation}
-Both members worked on every part of the project together and contributed equally. Contribution is given as each
-member's share of the full group workload, so 100\% each means both did the full share (individual score = group
-score $\times$ contribution).
+Each task had one lead; the other member reviewed the code and results, and design decisions and the final report
+were made together. The workload was split equally. Contribution is each member's share of the full group workload,
+so 100\% each means both did the full share (individual score = group score $\times$ contribution).
 
 \begin{center}
-\begin{tabularx}{\linewidth}{llXr}
+\begin{tabularx}{\linewidth}{lX}
 \toprule
-Student & ID & Tasks & Contribution \\
+Lead & Tasks \\
 \midrule
-Trần Thụy Thủy Trúc & 2353259 & Jointly: data audit and preprocessing, building and training SYS-ML and SYS-DL,
-evaluation and error analysis, web demo, report & 100\% \\
-Phạm Nhật Nam & 2352785 & Jointly: as above & 100\% \\
+Trần Thụy Thủy Trúc (2353259) & Data download and quality audit; Unicode normalisation (P1) and offset cleaning (P3);
+CRF features (R1) and step-1 CRF with its grid search; preprocessing ablation (E5); PhoBERT step-1 tagger on three
+seeds; error analysis and hand labelling; report Sections 1--4 and 7 \\
+\addlinespace
+Phạm Nhật Nam (2352785) & Tokenization with the glued-word split (P2) and word segmentation (P4); BIO conversion;
+TF-IDF (R2) and logistic regression with class weights (E6); PhoBERT step-2 classifier on three seeds; evaluation
+pipeline, frozen test run and representation comparison; web demo; report Sections 5, 6 and 8 \\
+\midrule
+\textbf{Contribution} & Trần Thụy Thủy Trúc 100\%, Phạm Nhật Nam 100\% \\
 \bottomrule
 \end{tabularx}
 \end{center}
