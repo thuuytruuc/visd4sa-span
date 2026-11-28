@@ -14,9 +14,11 @@ keeping the epoch with the best dev score (step~1: epoch 8 for every seed; step~
 may be undertrained; the epoch count was not tuned.
 
 \paragraph{Experiments.}
-E1 compares the step-1 taggers; E2 the polarity classifiers on gold spans, against a majority baseline;
+The IDs are those of the project plan, which numbered the experiments before running them; E3, a one-step
+30-label baseline, was not run, and the plan has no E4. E1 compares the step-1 taggers; E2 the polarity classifiers on gold spans, against a majority baseline;
 E7 the end-to-end systems in oracle and pipeline mode; E5 ablates preprocessing for the CRF; E6 tests class weights
-for the rare NEUTRAL class.
+for the rare NEUTRAL class. A last comparison holds the step-2 classifier fixed (logistic regression) and changes
+only the representation: binary n-grams, TF-IDF (R2) and frozen PhoBERT embeddings (R3).
 
 \paragraph{Metrics.} A predicted span is \emph{exact} when start, end and label all match a gold span, as in the
 paper. \emph{Partial} matching pairs spans with the same label one-to-one by largest character overlap

@@ -1,0 +1,42 @@
+{
+  "model": "vinai/phobert-base",
+  "limit": 256,
+  "train": {
+    "gold": {
+      "comments": 7785,
+      "longest": 248,
+      "over_limit": 0
+    },
+    "infer": {
+      "comments": 7785,
+      "longest": 248,
+      "over_limit": 0
+    }
+  },
+  "dev": {
+    "gold": {
+      "comments": 1112,
+      "longest": 208,
+      "over_limit": 0
+    },
+    "infer": {
+      "comments": 1112,
+      "longest": 208,
+      "over_limit": 0
+    }
+  },
+  "test": {
+    "gold": {
+      "comments": 2225,
+      "longest": 198,
+      "over_limit": 0
+    },
+    "infer": {
+      "comments": 2225,
+      "longest": 198,
+      "over_limit": 0
+    }
+  },
+  "longest": 248,
+  "over_limit": 0
+}

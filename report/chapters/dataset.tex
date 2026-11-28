@@ -4,7 +4,8 @@ UIT-ViSD4SA~\cite{thanh-etal-2021-span} holds reviews of phones from a Vietnames
 official split of 7{,}785 train, 1{,}112 dev and 2{,}225 test comments (35{,}396 spans in all).
 Each line is \texttt{\{"text": ..., "labels": [[start, end, "ASPECT\#POLARITY"], ...]\}} with character offsets
 into the raw text. The repository has no license file and asks only for citation, so we do not redistribute the
-data: a script downloads a pinned commit and checks its SHA-256.
+data: a script downloads a pinned commit of the authors' repository
+(\url{https://github.com/kimkim00/UIT-ViSD4SA}) and checks its SHA-256.
 
 \paragraph{Distribution.} A comment has 3.2 spans on average (at most 11); spans are long (median 22 characters,
 up to 406) and cover 63\% of all characters. Aspects are unbalanced: GENERAL has 5{,}637 training spans and STORAGE
@@ -38,9 +39,9 @@ Mixed Unicode forms & 331 comments (3.0\%) & label on raw text, then NFC (P1) \\
 Unsorted span lists & 687 comments & sort by start \\
 Comments without spans & 225 & kept, all \texttt{O} \\
 Repeated comment texts & 4 extra copies in train; 1 text also in dev, 2 also in test & kept: official split \\
-Length vs PhoBERT's 256 & longest 205 whitespace tokens & no comment truncated \\
+Length vs PhoBERT's 256 & longest 248 subwords (with \texttt{<s>}, \texttt{</s>}) & no comment truncated \\
 \bottomrule
 \end{tabularx}
-\caption{Data audit (all splits). Every count is produced by \texttt{01\_validate.py} and \texttt{02\_to\_bio.py}; repeated texts are exact string matches.}
+\caption{Data audit (all splits). Every count is produced by \texttt{01\_validate.py} and \texttt{02\_to\_bio.py}, the length by \texttt{inspect\_lengths.py}; repeated texts are exact string matches.}
 \label{tab:audit}
 \end{table}

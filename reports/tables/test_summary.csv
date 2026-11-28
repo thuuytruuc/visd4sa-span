@@ -1,4 +1,8 @@
-system,S1 exact micro F1,S1 exact macro F1,S1 partial micro F1,S2 accuracy,S2 macro F1,triple exact micro F1,triple exact macro F1
-SYS-ML (CRF + LR),59.90,56.59,83.50,91.27,81.02,56.53,41.03
-"SYS-DL (PhoBERT, 3 seeds)",59.67 ± 0.09,56.93 ± 0.16,82.60 ± 0.13,94.23 ± 0.25,87.01 ± 0.29,57.00 ± 0.11,44.80 ± 0.31
-Paper (BiLSTM-CRF),65.89,62.76,,,,62.38,45.70
+metric,SYS-ML (CRF + LR),"SYS-DL (PhoBERT, 3 seeds)",Paper (BiLSTM-CRF)
+step 1 exact micro F1,59.90,59.67 ± 0.09,65.89
+step 1 exact macro F1,56.59,56.93 ± 0.16,62.76
+step 1 partial micro F1,83.50,82.60 ± 0.13,
+step 2 accuracy,91.27,94.23 ± 0.25,
+step 2 macro F1,81.02,87.01 ± 0.29,
+triple exact micro F1,56.53,57.00 ± 0.11,62.38
+triple exact macro F1,41.03,44.80 ± 0.31,45.70

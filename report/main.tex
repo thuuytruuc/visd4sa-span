@@ -94,9 +94,10 @@ and polarities are rare.
 \renewcommand{\headrulewidth}{0.0pt}
 }
 \pagestyle{fancy}
-\renewcommand{\sectionmark}[1]{\markboth{\MakeUppercase{#1}}{}}
+% \rightmark is the first mark on the page, so a page shows the section it starts in, not the last one to begin
+\renewcommand{\sectionmark}[1]{\markboth{\MakeUppercase{#1}}{\MakeUppercase{#1}}}
 \fancyhf{}
-\fancyhead[LE,RO]{\leftmark}
+\fancyhead[LE,RO]{\rightmark}
 \fancyhead[RE,LO]{}
 \fancyfoot[LE,RO]{\thepage}
 \renewcommand{\footrulewidth}{0.4pt}

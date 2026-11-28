@@ -20,14 +20,25 @@ is found exactly.
 
 \gen{dev_e2_stage2}
 
+\paragraph{Representations with the classifier fixed.} E2 changes the representation and the classifier together,
+so Table~\ref{tab:dev_repr_lr} keeps one logistic regression, with the same aspect one-hot and $C$ chosen on dev,
+and changes only the span features. TF-IDF weighting adds little over binary presence of the same n-grams
+(81.5 vs 81.3 macro-F1). Frozen PhoBERT, mean-pooled, is \emph{worse} than both (78.6), with 778 features instead
+of 79{,}231: without fine-tuning its general-purpose vectors separate polarity less well than sparse n-grams do.
+Its best $C$ is the smallest in the grid, but the five values of $C$ differ by under 0.6 points, so a wider grid is
+unlikely to change the ranking. PhoBERT's lead in E2 therefore comes from fine-tuning the representation for the
+task, not from pretrained contextual vectors alone (\texttt{10\_representations.py}).
+
+\gen{dev_repr_lr}
+
 \paragraph{E7, end to end.} With gold spans the triple F1 is simply step-2 accuracy (91.0 and 95.0).
 With predicted spans it drops to 55.3 (SYS-ML) and 57.0 $\pm$ 0.6 (SYS-DL): step~1 costs 36--38 points, and
 step~2 only 5--9. Tables~\ref{tab:dev_ml_e7_triple} and \ref{tab:dev_dl_e7_triple} are in the appendix.
 
-\paragraph{E5, preprocessing.} Removing any one step lowers the CRF's exact F1 on dev (Figure~\ref{fig:e5}).
+\paragraph{E5, preprocessing.} Removing any one of the three ablated steps lowers the CRF's exact F1 on dev (Figure~\ref{fig:e5}).
 The glued-word split matters most ($-$0.89 points): without it, 106 gold edges instead of 20 fall inside a token
 and can never be predicted exactly. Tagging VnCoreNLP words instead of syllables costs 0.59 points (40 unreachable
-edges), which supports tagging syllables; NFC adds 0.62. Each variant is one deterministic
+edges), which supports tagging syllables; NFC adds 0.62. P3 (offset cleaning) is not ablated, since it changes the gold spans being scored. Each variant is one deterministic
 run, so these changes have no spread and should be read as small.
 
 \begin{figure}[t]
@@ -53,7 +64,7 @@ paper's 63.0, but its precision is 52.6 against 61.8 (Table~\ref{tab:test_dl_e7_
 triples (44.8) is close to the paper's 45.7, though the paper does not define its macro.
 Two caveats: our gold spans include the P3 fixes, and the paper's per-aspect table does not name its model.
 
-\paragraph{Per aspect.} Figure~\ref{fig:aspects} compares stage-1 F1 per aspect with the paper's Table~4.
+\paragraph{Per aspect.} Figure~\ref{fig:aspects} compares step-1 F1 per aspect with the paper's Table~4.
 The ranking of aspects agrees: CAMERA and BATTERY are easiest, PRICE and STORAGE hardest for every system.
 By the seed-spread rule, PhoBERT is ahead of the CRF on STORAGE (+6.8, but only 34 test spans), CAMERA (+2.2),
 PERFORMANCE (+1.9) and, barely, BATTERY (+0.4), and behind on DESIGN ($-$3.8) and SER\&ACC ($-$1.8);
@@ -62,7 +73,7 @@ the other four aspects are level. The numbers are in Table~\ref{tab:test_aspect_
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.68\linewidth]{test_aspect_f1.pdf}
-\caption{Stage-1 exact F1 per aspect on test, with the number of gold spans, next to the paper's Table~4.
+\caption{Step-1 exact F1 per aspect on test, with the number of gold spans, next to the paper's Table~4.
 Error bars: standard deviation over PhoBERT's three seeds.}
 \label{fig:aspects}
 \end{figure}
